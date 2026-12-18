@@ -241,7 +241,7 @@ mod tests {
                 panic!("window {window:?} must be rejected")
             };
             assert!(
-                err.to_string().contains("Row window"),
+                matches!(err, ParquetError::RowWindowOutOfBounds { .. }),
                 "window {window:?} gave: {err}"
             );
         }

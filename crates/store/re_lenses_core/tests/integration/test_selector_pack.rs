@@ -12,6 +12,7 @@ use arrow::buffer::OffsetBuffer;
 use arrow::datatypes::{DataType, Field, Fields};
 
 use re_arrow_util::ArrowArrayDowncastRef as _;
+use re_lenses_core::combinators::Error as CombinatorError;
 use re_lenses_core::{Selector, SelectorError as Error};
 
 /// Build a non-null `Struct { x, y }` column with per-field nullability (`[x, y]`) and contents.
@@ -161,14 +162,12 @@ fn pack_nullable_path_without_bang_errors() -> Result<(), Error> {
         .execute(Arc::new(col))
         .unwrap_err();
 
-    let msg = err.to_string();
     assert!(
-        msg.contains(".x"),
-        "error should name the offending path: {msg}"
-    );
-    assert!(
-        msg.contains("acknowledged with `!`"),
-        "error should explain the `!` requirement: {msg}"
+        matches!(
+            &err,
+            Error::Runtime(CombinatorError::PackPathNullable { path_expr }) if path_expr == ".x"
+        ),
+        "{err}"
     );
 
     Ok(())
@@ -195,8 +194,15 @@ fn pack_type_mismatch_errors() -> Result<(), Error> {
         .unwrap_err();
 
     assert!(
-        err.to_string().contains("same datatype"),
-        "expected a datatype-mismatch error, got: {err}"
+        matches!(
+            err,
+            Error::Runtime(CombinatorError::PackPathTypeMismatch {
+                actual_type: DataType::Float64,
+                expected_type: DataType::Int64,
+                ..
+            })
+        ),
+        "{err}"
     );
 
     Ok(())

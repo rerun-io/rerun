@@ -5,7 +5,7 @@ use std::sync::Arc;
 use serde_json::{Map, Value, json};
 
 use re_agent_tools::CatalogAccess;
-use re_catalog_tools::{CatalogTool, CatalogTools};
+use re_catalog_tools::{CatalogTool, CatalogToolError, CatalogTools};
 use re_log_types::{EntryName, TimeType};
 use re_protos::common::v1alpha1::ext::IfDuplicateBehavior;
 use re_redap_client::{Connection, ConnectionRegistry, ConnectionRegistryHandle};
@@ -281,7 +281,10 @@ async fn connect_switches_catalogs_only_once_reached() {
         )
         .await
         .expect_err("invalid url");
-    assert!(err.to_string().contains("ftp://example.com"), "{err}");
+    assert!(
+        matches!(&err, CatalogToolError::InvalidUrl { input, .. } if input == "ftp://example.com"),
+        "{err}"
+    );
 
     // Nothing listens on port 2.
     let err = tools
@@ -291,7 +294,16 @@ async fn connect_switches_catalogs_only_once_reached() {
         )
         .await
         .expect_err("unreachable");
-    assert!(err.to_string().contains("connect to the catalog"), "{err}");
+    assert!(
+        matches!(
+            err,
+            CatalogToolError::Catalog {
+                operation: "connect to the catalog",
+                ..
+            }
+        ),
+        "{err}"
+    );
     assert_eq!(tools.origin(), Some(origin.clone()));
 
     let connected = tools
@@ -399,7 +411,10 @@ async fn the_connect_issued_last_wins() {
         .expect("fast connect");
 
     let err = first.await.expect("join").expect_err("superseded");
-    assert!(err.to_string().contains("later `catalog_connect`"), "{err}");
+    assert!(
+        matches!(&err, CatalogToolError::ConnectSuperseded { origin } if *origin == slow),
+        "{err}"
+    );
     assert_eq!(tools.origin(), Some(fast));
 }
 
@@ -478,7 +493,10 @@ async fn a_dataset_is_found_only_by_its_id_or_name() {
             )
             .await
             .expect_err("not a dataset");
-        assert!(err.to_string().contains("catalog_list_entries"), "{err}");
+        assert!(
+            matches!(err, CatalogToolError::NoSuchDataset { .. }),
+            "{err}"
+        );
     }
 
     // A name that parses as an id still names its dataset.
@@ -513,7 +531,7 @@ async fn tools_need_a_catalog() {
         .run(CatalogTool::ListEntries, Map::new())
         .await
         .expect_err("not connected");
-    assert!(err.to_string().contains("catalog_connect"), "{err}");
+    assert!(matches!(err, CatalogToolError::NotConnected), "{err}");
 }
 
 #[test]
@@ -663,7 +681,10 @@ async fn dataset_queries_apply_their_filters() {
         )
         .await
         .expect_err("unknown segment");
-    assert!(err.to_string().contains("\"nope\""), "{err}");
+    assert!(
+        matches!(&err, CatalogToolError::NoSuchSegment { segment_id } if segment_id.as_str() == "nope"),
+        "{err}"
+    );
 
     let err = tools
         .run(
@@ -672,7 +693,7 @@ async fn dataset_queries_apply_their_filters() {
         )
         .await
         .expect_err("no entities");
-    assert!(err.to_string().contains("`entity_paths` is empty"), "{err}");
+    assert!(matches!(err, CatalogToolError::NoEntities), "{err}");
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -698,7 +719,10 @@ async fn runs_sql_over_tables() {
         )
         .await
         .expect_err("invalid SQL");
-    assert!(err.to_string().starts_with("Invalid query"), "{err}");
+    assert!(
+        matches!(err, CatalogToolError::InvalidQuery { .. }),
+        "{err}"
+    );
 
     let err = tools
         .run(
@@ -707,7 +731,10 @@ async fn runs_sql_over_tables() {
         )
         .await
         .expect_err("no such table");
-    assert!(err.to_string().contains("`nope`"), "{err}");
+    assert!(
+        matches!(&err, CatalogToolError::OpenTable { table, .. } if table == "nope"),
+        "{err}"
+    );
 
     let series = tools
         .run(
@@ -725,7 +752,10 @@ async fn runs_sql_over_tables() {
         )
         .await
         .expect_err("an unquoted dotted name");
-    assert!(err.to_string().contains("`\"a.b\"`"), "{err}");
+    assert!(
+        matches!(&err, CatalogToolError::DottedTableName { reference } if reference.to_string() == "a.b"),
+        "{err}"
+    );
 
     let tables: Vec<String> = (0..17).map(|i| format!("t{i}")).collect();
     let err = tools
@@ -735,7 +765,10 @@ async fn runs_sql_over_tables() {
         )
         .await
         .expect_err("too many tables");
-    assert!(err.to_string().contains("17 tables"), "{err}");
+    assert!(
+        matches!(err, CatalogToolError::TooManyTables { num_tables: 17, .. }),
+        "{err}"
+    );
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -749,7 +782,10 @@ async fn dataset_queries_name_only_what_exists() {
         )
         .await
         .expect_err("no such timeline");
-    assert!(err.to_string().contains("no timeline `nope`"), "{err}");
+    assert!(
+        matches!(&err, CatalogToolError::NoSuchIndex { index, .. } if index.as_str() == "nope"),
+        "{err}"
+    );
 
     let err = tools
         .run(
@@ -758,7 +794,10 @@ async fn dataset_queries_name_only_what_exists() {
         )
         .await
         .expect_err("no such entity");
-    assert!(err.to_string().contains("`/nope`"), "{err}");
+    assert!(
+        matches!(&err, CatalogToolError::NoSuchEntity { entity_path } if *entity_path == re_log_types::EntityPath::from("/nope")),
+        "{err}"
+    );
 }
 
 /// The names of the catalog's datasets.

@@ -361,8 +361,14 @@ mod tests {
         };
 
         assert!(
-            err.to_string().to_lowercase().contains("language"),
-            "expected a `language`-related error, got: {err}"
+            matches!(
+                err,
+                LeRobotError::UnsupportedFeatureDtype {
+                    dtype: DType::Language,
+                    ..
+                }
+            ),
+            "{err}"
         );
     }
 }

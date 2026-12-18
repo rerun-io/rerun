@@ -17,7 +17,7 @@ use itertools::Itertools as _;
 use re_arrow_util::ArrowArrayDowncastRef as _;
 use re_chunk::{Chunk, EntityPath};
 use re_log_types::TimeType;
-use re_parquet::{ColumnGrouping, IndexColumn, IndexType, ParquetConfig, TimeUnit};
+use re_parquet::{ColumnGrouping, IndexColumn, IndexType, ParquetConfig, ParquetError, TimeUnit};
 
 // ---------------------------------------------------------------------------
 // Test helpers
@@ -434,14 +434,20 @@ fn validate_config_checks_schema() {
         ..Default::default()
     };
     let err = re_parquet::validate_config(&path, &missing_index).unwrap_err();
-    assert!(err.to_string().contains("Index column"), "{err}");
+    assert!(
+        matches!(&err, ParquetError::IndexColumnNotFound { column } if column == "nonexistent"),
+        "{err}"
+    );
 
     let missing_static = ParquetConfig {
         static_columns: vec!["nonexistent".into()],
         ..Default::default()
     };
     let err = re_parquet::validate_config(&path, &missing_static).unwrap_err();
-    assert!(err.to_string().contains("Static column"), "{err}");
+    assert!(
+        matches!(&err, ParquetError::StaticColumnNotFound { column } if column == "nonexistent"),
+        "{err}"
+    );
 
     // A row window is validated eagerly too: the whole point of `validate_config` is
     // failing when a stream is configured, not when it is first polled.
@@ -456,7 +462,17 @@ fn validate_config_checks_schema() {
         ..Default::default()
     };
     let err = re_parquet::validate_config(&path, &out_of_bounds).unwrap_err();
-    assert!(err.to_string().contains("Row window"), "{err}");
+    assert!(
+        matches!(
+            err,
+            ParquetError::RowWindowOutOfBounds {
+                start: 1,
+                end: 3,
+                ..
+            }
+        ),
+        "{err}"
+    );
 }
 
 #[test]
@@ -1047,7 +1063,17 @@ fn out_of_bounds_row_window_is_an_error() {
     let err = re_parquet::load_parquet(&path, &config, &prefix)
         .err()
         .unwrap();
-    assert!(err.to_string().contains("Row window"), "{err}");
+    assert!(
+        matches!(
+            err,
+            ParquetError::RowWindowOutOfBounds {
+                start: 3,
+                end: 9,
+                ..
+            }
+        ),
+        "{err}"
+    );
 }
 
 #[test]

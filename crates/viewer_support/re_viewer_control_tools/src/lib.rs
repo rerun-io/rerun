@@ -1121,15 +1121,42 @@ mod tests {
     #[test]
     fn rejects_a_missing_required_field() {
         let err = build("open", &json!({})).expect_err("`url` is required");
-        assert!(err.to_string().contains("url"), "{err}");
+        assert!(
+            matches!(
+                &err,
+                BuildRequestError::InvalidArguments {
+                    source: ArgumentsError::MissingRequiredField { field },
+                    ..
+                } if field == "url"
+            ),
+            "{err}"
+        );
 
         let err = build("open", &json!({ "url": null }))
             .expect_err("an explicit null clears the field, so it is as wrong as an absent one");
-        assert!(err.to_string().contains("url"), "{err}");
+        assert!(
+            matches!(
+                &err,
+                BuildRequestError::InvalidArguments {
+                    source: ArgumentsError::MissingRequiredField { field },
+                    ..
+                } if field == "url"
+            ),
+            "{err}"
+        );
 
         let err = build("set_time_cursor", &json!({ "time": {} }))
             .expect_err("`time` is optional, but a given `time` needs its own required fields");
-        assert!(err.to_string().contains("time.time"), "{err}");
+        assert!(
+            matches!(
+                &err,
+                BuildRequestError::InvalidArguments {
+                    source: ArgumentsError::MissingRequiredField { field },
+                    ..
+                } if field == "time.time"
+            ),
+            "{err}"
+        );
     }
 
     #[test]
@@ -1286,7 +1313,10 @@ mod tests {
 
         let err = response_json("get_state", &response)
             .expect_err("another operation's payload must not pass as this one's result");
-        assert!(err.to_string().contains("open"), "{err}");
+        assert!(
+            matches!(&err, ResponseJsonError::UnexpectedKind { actual, .. } if actual == "open"),
+            "{err}"
+        );
 
         response_json("open", &response).expect("the matching operation");
     }

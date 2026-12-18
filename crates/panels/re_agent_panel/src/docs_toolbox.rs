@@ -327,7 +327,12 @@ mod tests {
         };
         let path = DocsPath("content/x.md".to_owned());
         let err = handle_response(Ok(response), &path, &url, "0.45.0").expect_err("404");
-        assert!(matches!(err, DocsError::NotFound { .. }));
-        assert!(err.to_string().contains("`content/x.md` for Rerun 0.45.0"));
+        assert!(
+            matches!(
+                &err,
+                DocsError::NotFound { path, git_ref } if path.0 == "content/x.md" && git_ref == "0.45.0"
+            ),
+            "{err}"
+        );
     }
 }
