@@ -236,9 +236,7 @@ impl Server {
             match dataset.primary_table_session(&self.client, ui.ctx(), app_ctx.command_sender()) {
                 ServerValue::Completed(session) => session,
                 value => {
-                    let error = value
-                        .get_err()
-                        .map(|err| re_error::StructuredError::parse(err.to_string()));
+                    let error = value.get_err().map(re_error::StructuredError::from);
                     let source = table_ref
                         .url()
                         .map(|url| url.to_string())

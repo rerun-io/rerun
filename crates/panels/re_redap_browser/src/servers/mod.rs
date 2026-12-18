@@ -350,9 +350,7 @@ impl Server {
             match table.primary_table_session(&self.client, ui.ctx(), app_ctx.command_sender()) {
                 ServerValue::Completed(session) => session,
                 value => {
-                    let error = value
-                        .get_err()
-                        .map(|err| re_error::StructuredError::parse(err.to_string()));
+                    let error = value.get_err().map(re_error::StructuredError::from);
                     if ui.loading_screen(
                         "Loading table",
                         table.name().as_str(),

@@ -536,21 +536,21 @@ pub fn endpoint_only(message: &str) -> Option<&str> {
     (message.starts_with('/') && !message.contains(char::is_whitespace)).then_some(message)
 }
 
-impl std::fmt::Display for ApiError {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        let Self {
+impl From<&ApiError> for re_error::StructuredError {
+    fn from(err: &ApiError) -> Self {
+        let ApiError {
             message,
             kind,
             source,
             origin,
             trace_id,
-        } = self;
+        } = err;
 
         let source = source.as_ref().map(|err| err.to_string());
 
         // A `message` may carry detail lines of its own (a long URL, say), which belong in the
         // one details section rather than in the summary.
-        let message = re_error::StructuredError::parse(message);
+        let message = Self::parse(message);
 
         let mut details = Vec::new();
 
@@ -575,7 +575,7 @@ impl std::fmt::Display for ApiError {
         }
 
         let source_summary = source.as_deref().map(|source| {
-            let source = re_error::StructuredError::parse(source);
+            let source = Self::parse(source);
             details.extend(source.details);
             source.summary
         });
@@ -583,7 +583,7 @@ impl std::fmt::Display for ApiError {
         // A gRPC source already names its status code, and our kind is derived from that very
         // code; naming it again would say the same thing twice. `Unknown` is the exception: the
         // source leaves that one out, so the kind is all the reader gets.
-        let kind_is_the_grpc_code = self
+        let kind_is_the_grpc_code = err
             .source
             .as_ref()
             .and_then(|source| source.downcast_ref::<crate::TonicStatusError>())
@@ -596,7 +596,7 @@ impl std::fmt::Display for ApiError {
             format!(" ({kind})")
         };
 
-        let re_error::StructuredError {
+        let Self {
             summary: message,
             details: message_details,
         } = message;
@@ -608,11 +608,15 @@ impl std::fmt::Display for ApiError {
             None => format!("{message}{kind}"),
         };
 
-        let error = re_error::StructuredError::from_summary(summary)
+        Self::from_summary(summary.trim_start())
             .with_details(details)
-            .with_details(message_details);
+            .with_details(message_details)
+    }
+}
 
-        write!(f, "{error}")
+impl std::fmt::Display for ApiError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        re_error::StructuredError::from(self).fmt(f)
     }
 }
 
