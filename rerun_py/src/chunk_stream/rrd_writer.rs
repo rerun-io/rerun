@@ -9,18 +9,17 @@ use super::ChunkStream;
 /// The store header of an RRD written by the chunk pipeline.
 pub fn store_info(
     kind: StoreKind,
-    application_id: &str,
+    application_id: ApplicationId,
     recording_id: RecordingId,
     python_version: PythonVersion,
-) -> anyhow::Result<SetStoreInfo> {
-    let app_id = ApplicationId::try_new(application_id)?;
-    Ok(SetStoreInfo {
+) -> SetStoreInfo {
+    SetStoreInfo {
         row_id: re_tuid::Tuid::new(),
         info: StoreInfo::new(
-            StoreId::new(kind, app_id, recording_id),
+            StoreId::new(kind, application_id, recording_id),
             StoreSource::PythonSdk(python_version),
         ),
-    })
+    }
 }
 
 /// Write a single-store RRD, including its footer, and return the number of chunks written.

@@ -878,7 +878,8 @@ impl PyDatasetEntryInternal {
     ) -> PyResult<PyWriteOperationInternal> {
         let py = chunks.py();
         let _span = read_trace_context_from_python(py, "DatasetEntry.write_chunks").entered();
-        let application_id = self_.entry_id().to_string();
+        let application_id = ApplicationId::try_new(self_.entry_id().to_string())
+            .map_err(|err| PyValueError::new_err(err.to_string()))?;
         Self::write_impl(
             self_,
             |store_kind| {
@@ -895,10 +896,10 @@ impl PyDatasetEntryInternal {
                     .detach(|| -> anyhow::Result<_> {
                         let info = chunk_stream::store_info(
                             store_kind,
-                            &application_id,
+                            application_id.clone(),
                             segment_id.into(),
                             version,
-                        )?;
+                        );
                         if optimize {
                             stream = chunk_stream::optimize_via_temp_file(&mut *stream, &info)?;
                         }

@@ -6,7 +6,7 @@ use pyo3::prelude::*;
 use pyo3::types::PyDict;
 
 use re_log::ResultExt as _;
-use re_log_types::{EntityPathFilter, StoreId, StoreKind};
+use re_log_types::{ApplicationId, EntityPathFilter, StoreId, StoreKind};
 use re_types_core::ComponentIdentifier;
 
 use re_chunk_store::{
@@ -176,10 +176,10 @@ impl PyLazyChunkStreamInternal {
         py.detach(|| -> anyhow::Result<()> {
             let store_info = super::rrd_writer::store_info(
                 StoreKind::Recording,
-                application_id,
+                ApplicationId::try_new(application_id)?,
                 recording_id.into(),
                 python_version,
-            )?;
+            );
             let file = std::fs::File::create(path)
                 .with_context(|| format!("Failed to create RRD. File path: {path}"))?;
             super::rrd_writer::write_rrd(

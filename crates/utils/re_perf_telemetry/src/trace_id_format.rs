@@ -28,7 +28,7 @@ impl<F> TraceIdFormat<F> {
     }
 }
 
-fn current_trace_id() -> Option<String> {
+fn current_trace_id() -> Option<opentelemetry::TraceId> {
     use opentelemetry::trace::TraceContextExt as _;
 
     // Read directly from the OTel thread-local context, which is set by the
@@ -39,7 +39,7 @@ fn current_trace_id() -> Option<String> {
     let span = cx.span();
     let span_cx = span.span_context();
 
-    span_cx.is_valid().then(|| span_cx.trace_id().to_string())
+    span_cx.is_valid().then(|| span_cx.trace_id())
 }
 
 impl<S, N, F> FormatEvent<S, N> for TraceIdFormat<F>
@@ -63,10 +63,10 @@ where
             let buf_writer = Writer::new(&mut buf);
             self.inner.format_event(ctx, buf_writer, event)?;
 
-            if let Some(ref trace_id) = trace_id {
+            if let Some(trace_id) = trace_id {
                 if let Some(after_brace) = buf.strip_prefix('{') {
                     writer.write_str("{\"trace_id\":\"")?;
-                    writer.write_str(trace_id)?;
+                    write!(writer, "{trace_id}")?;
                     writer.write_str("\",")?;
                     writer.write_str(after_brace)?;
                 } else {
@@ -83,9 +83,9 @@ where
             // With trace context: `[a1b2c3d4] 2026-03-06 INFO …`
             // Without:            `[--------] 2026-03-06 INFO …`
             match trace_id {
-                Some(ref id) => {
-                    // Use `get` to avoid panicking if the id is unexpectedly short
-                    // or non-ASCII. The format spec pads with `-` to keep alignment.
+                Some(id) => {
+                    let id = id.to_string();
+                    // A `TraceId` prints as 32 hex digits; `get` avoids a slice that can panic.
                     let prefix = id.get(..SHORT_TRACE_ID_LEN).unwrap_or(id.as_str());
                     write!(writer, "[{prefix:-<SHORT_TRACE_ID_LEN$}] ")?;
                 }

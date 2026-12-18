@@ -95,7 +95,7 @@ impl IntroItem {
         }
     }
 
-    fn animation_id(&self) -> &'static str {
+    fn id_salt(&self) -> &'static str {
         match self {
             Self::DocItem { title, .. } => title,
             Self::CloudLoginItem => "rerun_hub",
@@ -252,7 +252,7 @@ pub fn intro_section(
             .show(ui, |ui, index, _card_hovered| {
                 animation.show(
                     ui,
-                    animation_id.with(items[index].animation_id()),
+                    animation_id.with(items[index].id_salt()),
                     INTRO_CARD_ANIMATION,
                     |ui| items[index].show(ui, ctx, cloud_state),
                 );
