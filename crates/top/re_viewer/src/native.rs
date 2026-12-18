@@ -11,7 +11,7 @@ pub fn run_native_app(
     // `eframe::run_native` may only be called on the main thread.
     _: crate::MainThreadToken,
     app_creator: AppCreator,
-    force_wgpu_backend: Option<&str>,
+    force_wgpu_backend: Option<wgpu::Backend>,
 ) -> eframe::Result {
     if crate::docker_detection::is_docker() {
         re_log::warn_once!(
@@ -32,7 +32,7 @@ pub fn run_native_app(
     )
 }
 
-pub fn eframe_options(force_wgpu_backend: Option<&str>) -> eframe::NativeOptions {
+pub fn eframe_options(force_wgpu_backend: Option<wgpu::Backend>) -> eframe::NativeOptions {
     re_tracing::profile_function!();
     eframe::NativeOptions {
         // The persisted `AppOptions::custom_window_decorations` isn't loaded yet, so we

@@ -37,7 +37,7 @@ const MIN_FRAME_TIME: Duration = Duration::from_millis(16);
 /// Blocks until the process is killed.
 pub fn run_headless_app(
     app_creator: AppCreator,
-    force_wgpu_backend: Option<&str>,
+    force_wgpu_backend: Option<wgpu::Backend>,
     initial_size: Option<egui::Vec2>,
 ) -> eframe::Result {
     let size = initial_size

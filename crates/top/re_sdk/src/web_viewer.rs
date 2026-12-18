@@ -97,6 +97,47 @@ impl Drop for WebViewerSink {
 
 // ----------------------------------------------------------------------------
 
+/// A graphics backend that the web viewer can run on.
+#[cfg(feature = "web_viewer")]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum WebGraphicsBackend {
+    /// `WebGL` 2.
+    WebGl,
+
+    /// `WebGPU`.
+    WebGpu,
+}
+
+#[cfg(feature = "web_viewer")]
+impl std::fmt::Display for WebGraphicsBackend {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(match self {
+            Self::WebGl => "WebGL",
+            Self::WebGpu => "WebGPU",
+        })
+    }
+}
+
+#[cfg(feature = "web_viewer")]
+impl std::str::FromStr for WebGraphicsBackend {
+    type Err = InvalidWebGraphicsBackend;
+
+    /// Takes the names that the web viewer takes for these backends in its `renderer` URL parameter.
+    fn from_str(backend: &str) -> Result<Self, Self::Err> {
+        match backend.to_lowercase().as_str() {
+            "webgl2" | "webgl" | "opengl" | "gles" | "gles3" | "gl" => Ok(Self::WebGl),
+            "browserwebgpu" | "webgpu" => Ok(Self::WebGpu),
+            _ => Err(InvalidWebGraphicsBackend(backend.to_owned())),
+        }
+    }
+}
+
+/// The text does not name a graphics backend that the web viewer can run on.
+#[cfg(feature = "web_viewer")]
+#[derive(thiserror::Error, Debug)]
+#[error("{0:?} is not a renderer of the web viewer. Use `WebGL` or `WebGPU`.")]
+pub struct InvalidWebGraphicsBackend(String);
+
 /// Helper to spawn an instance of the [`WebViewerServer`] and configure a webviewer url.
 #[cfg(feature = "web_viewer")]
 pub struct WebViewerConfig {
@@ -121,10 +162,10 @@ pub struct WebViewerConfig {
     /// Only affects [`WebViewerServer::viewer_url`].
     pub connect_to: Vec<String>,
 
-    /// If set, adjusts the browser url to force a specific backend, either `webgl` or `webgpu`.
+    /// If set, adjusts the browser url to force a specific backend.
     ///
     /// Only affects [`WebViewerServer::viewer_url`].
-    pub force_wgpu_backend: Option<String>,
+    pub force_wgpu_backend: Option<WebGraphicsBackend>,
 
     /// If set, adjusts the browser url to set the video decoder setting, either `auto`, `prefer_software`, or `prefer_hardware`.
     ///
@@ -190,8 +231,8 @@ impl WebViewerConfig {
         for source_url in &connect_to {
             web_server.add_viewer_url_param("url", source_url);
         }
-        if let Some(force_graphics) = &force_wgpu_backend {
-            web_server.add_viewer_url_param("renderer", force_graphics);
+        if let Some(force_graphics) = force_wgpu_backend {
+            web_server.add_viewer_url_param("renderer", &force_graphics.to_string());
         }
         if let Some(video_decoder) = &video_decoder {
             web_server.add_viewer_url_param("video_decoder", video_decoder);
@@ -258,7 +299,7 @@ pub fn serve_web_viewer(config: WebViewerConfig) -> Result<WebViewerServer, WebV
 
 #[cfg(all(test, feature = "web_viewer"))]
 mod tests {
-    use super::{WebViewerConfig, WebViewerServerPort};
+    use super::{WebGraphicsBackend, WebViewerConfig, WebViewerServerPort};
 
     #[test]
     fn viewer_url_has_the_port_of_the_server_and_what_to_connect_to() {
@@ -277,5 +318,28 @@ mod tests {
             server.viewer_url().as_str(),
             format!("{server_url}?url=rerun%2Bhttp%3A%2F%2F127.0.0.1%3A9876%2Frelay")
         );
+    }
+
+    #[test]
+    fn web_graphics_backend_takes_the_names_of_the_url_parameter() {
+        for (name, expected) in [
+            ("WebGL", Some(WebGraphicsBackend::WebGl)),
+            ("gles3", Some(WebGraphicsBackend::WebGl)),
+            ("browserwebgpu", Some(WebGraphicsBackend::WebGpu)),
+            ("webgl1", None),
+            ("vulkan", None),
+            ("", None),
+        ] {
+            assert_eq!(name.parse().ok(), expected, "{name:?}");
+        }
+
+        // The displayed name goes into the URL, so the web viewer must be able to read it back.
+        for (backend, name) in [
+            (WebGraphicsBackend::WebGl, "WebGL"),
+            (WebGraphicsBackend::WebGpu, "WebGPU"),
+        ] {
+            assert_eq!(backend.to_string(), name);
+            assert_eq!(name.parse().ok(), Some(backend));
+        }
     }
 }

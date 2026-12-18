@@ -302,44 +302,51 @@ impl DeviceCaps {
     }
 }
 
+/// The names of the graphics backends that this build has, for error messages.
+fn supported_backends_str() -> String {
+    let enabled = wgpu::Instance::enabled_backend_features();
+    wgpu::Backend::ALL
+        .into_iter()
+        .filter(|&b| b != wgpu::Backend::Noop && enabled.contains(b.into()))
+        .map(wgpu::Backend::to_str)
+        .collect::<Vec<_>>()
+        .join(", ")
+}
+
+/// Parses the graphics backend that a user asked for.
+///
+/// Logs an error and returns `None` if `backend` does not name a graphics backend.
+/// [`instance_descriptor`] checks that this build can use the backend.
+pub fn parse_forced_graphics_backend(backend: &str) -> Option<wgpu::Backend> {
+    let parsed = parse_graphics_backend(backend);
+    if parsed.is_none() {
+        re_log::error!(
+            "Failed to parse rendering backend string {backend:?}. \
+            Supported on this platform are: {}.",
+            supported_backends_str()
+        );
+    }
+    parsed
+}
+
 /// Returns an instance descriptor with settings preferred by `re_renderer`.
 ///
 /// `re_renderer` should work fine with any instance descriptor, but those are the settings we generally assume.
-pub fn instance_descriptor(force_backend: Option<&str>) -> wgpu::InstanceDescriptor {
-    let supported_backends_str = wgpu::Instance::enabled_backend_features()
-        .iter()
-        .filter_map(|b| match b {
-            wgpu::Backends::VULKAN => Some("vulkan"),
-            wgpu::Backends::METAL => Some("metal"),
-            wgpu::Backends::DX12 => Some("dx12"),
-            wgpu::Backends::GL => Some("gl"),
-            wgpu::Backends::BROWSER_WEBGPU => Some("webgpu"),
-
-            #[expect(clippy::match_same_arms)]
-            wgpu::Backends::NOOP => None, // Don't offer this even if it shows up (it shouldn't).
-            _ => None, // Flag combinations shouldn't show up here.
-        })
-        .collect::<Vec<_>>()
-        .join(", ");
-
-    let backends = if let Some(force_backend) = force_backend {
-        if let Some(backend) = parse_graphics_backend(force_backend) {
-            if let Err(err) = validate_graphics_backend_applicability(backend) {
-                re_log::error!(
-                    "Failed to force rendering backend parsed from {force_backend:?}: {err} \
-                    Supported on this platform are: {supported_backends_str}."
-                );
-                default_backends()
-            } else {
-                re_log::info!("Forcing graphics backend to {backend:?}.");
-                backend.into()
-            }
-        } else {
+///
+/// If this build can't use `force_backend`, this logs an error and picks the default backends.
+pub fn instance_descriptor(force_backend: Option<wgpu::Backend>) -> wgpu::InstanceDescriptor {
+    let backends = if let Some(backend) = force_backend {
+        if let Err(err) = validate_graphics_backend_applicability(backend) {
             re_log::error!(
-                "Failed to parse rendering backend string {force_backend:?}. \
-                Supported on this platform are: {supported_backends_str}."
+                "Failed to force rendering backend parsed from {:?}: {err} \
+                Supported on this platform are: {}.",
+                backend.to_string(),
+                supported_backends_str()
             );
             default_backends()
+        } else {
+            re_log::info!("Forcing graphics backend to {backend:?}.");
+            backend.into()
         }
     } else {
         default_backends()
@@ -619,4 +626,27 @@ pub fn validate_graphics_backend_applicability(backend: wgpu::Backend) -> Result
         }
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{instance_descriptor, parse_forced_graphics_backend};
+
+    #[test]
+    fn forced_graphics_backend_parses_aliases_only() {
+        assert_eq!(
+            parse_forced_graphics_backend("VK"),
+            Some(wgpu::Backend::Vulkan)
+        );
+        assert_eq!(parse_forced_graphics_backend("webgl1"), None);
+        assert_eq!(parse_forced_graphics_backend(""), None);
+    }
+
+    #[test]
+    fn instance_descriptor_falls_back_from_a_backend_this_build_cannot_use() {
+        assert_eq!(
+            instance_descriptor(Some(wgpu::Backend::Noop)).backends,
+            instance_descriptor(None).backends
+        );
+    }
 }

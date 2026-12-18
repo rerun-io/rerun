@@ -26,7 +26,6 @@ pub fn show(main_thread_token: crate::MainThreadToken, msgs: Vec<LogMsg>) -> efr
         tx.send(log_msg.into()).ok();
     }
 
-    let force_wgpu_backend = startup_options.force_wgpu_backend.clone();
     re_viewer::run_native_app(
         main_thread_token,
         Box::new(move |cc| {
@@ -46,6 +45,6 @@ pub fn show(main_thread_token: crate::MainThreadToken, msgs: Vec<LogMsg>) -> efr
             app.add_log_receiver(rx);
             Ok(Box::new(app))
         }),
-        force_wgpu_backend.as_deref(),
+        None,
     )
 }

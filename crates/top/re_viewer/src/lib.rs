@@ -267,7 +267,9 @@ impl AppEnvironment {
 
 // ---------------------------------------------------------------------------
 
-pub(crate) fn wgpu_options(force_wgpu_backend: Option<&str>) -> egui_wgpu::WgpuConfiguration {
+pub(crate) fn wgpu_options(
+    force_wgpu_backend: Option<wgpu::Backend>,
+) -> egui_wgpu::WgpuConfiguration {
     re_tracing::profile_function!();
 
     let instance_descriptor = re_renderer::device_caps::instance_descriptor(force_wgpu_backend);

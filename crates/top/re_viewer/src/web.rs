@@ -109,7 +109,12 @@ impl WebHandle {
 
         let app_options = self.app_options.clone();
         let web_options = eframe::WebOptions {
-            wgpu_options: crate::wgpu_options(app_options.render_backend.as_deref()),
+            wgpu_options: crate::wgpu_options(
+                app_options
+                    .render_backend
+                    .as_deref()
+                    .and_then(re_renderer::device_caps::parse_forced_graphics_backend),
+            ),
             depth_buffer: 0,
             dithering: true,
             ..Default::default()
@@ -803,7 +808,7 @@ fn create_app(
         viewer_base_url,
         url,
         manifest_url,
-        render_backend,
+        render_backend: _, // Used when the web runner starts, to set up wgpu.
         video_decoder,
         memory_limit,
         hide_welcome_screen,
@@ -845,7 +850,6 @@ fn create_app(
         check_for_updates_on_startup,
         is_in_notebook: notebook.unwrap_or(false),
         expect_data_soon: None,
-        force_wgpu_backend: render_backend.clone(),
         video_decoder_hw_acceleration,
         hide_welcome_screen: hide_welcome_screen.unwrap_or(false),
 

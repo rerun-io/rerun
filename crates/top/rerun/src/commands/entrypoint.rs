@@ -1313,11 +1313,19 @@ fn run_impl(
                     &async_runtime,
                     None,
                 )?;
+                let force_wgpu_backend = match args.renderer.as_deref().map(str::parse).transpose()
+                {
+                    Ok(backend) => backend,
+                    Err(err) => {
+                        re_log::error!("Ignoring `--renderer`: {err}");
+                        None
+                    }
+                };
                 #[cfg(all(feature = "server", feature = "web_viewer"))]
                 serve_web(
                     receivers,
                     args.web_viewer_port,
-                    args.renderer,
+                    force_wgpu_backend,
                     args.video_decoder,
                     server_addr,
                     server_options,
@@ -1393,7 +1401,10 @@ fn start_native_viewer(
     let startup_options = native_startup_options_from_args(args)?;
 
     let integration_test = args.integration_test;
-    let renderer = args.renderer.as_deref();
+    let renderer = args
+        .renderer
+        .as_deref()
+        .and_then(re_viewer::external::re_renderer::device_caps::parse_forced_graphics_backend);
     let assets = args.assets.clone();
     let mut recordings = std::collections::HashSet::new();
     for recording in asset_recordings {
@@ -1635,7 +1646,6 @@ fn native_startup_options_from_args(args: &Args) -> anyhow::Result<re_viewer::St
         } else {
             None
         },
-        force_wgpu_backend: args.renderer.clone(),
         video_decoder_hw_acceleration,
 
         ..Default::default()
@@ -1685,7 +1695,7 @@ fn connect_to_existing_server(
 fn serve_web(
     receivers: ReceiversFromUrlParams,
     web_viewer_port: u16,
-    force_wgpu_backend: Option<String>,
+    force_wgpu_backend: Option<re_sdk::web_viewer::WebGraphicsBackend>,
     video_decoder: Option<String>,
     server_addr: std::net::SocketAddr,
     server_options: re_sdk::ServerOptions,
