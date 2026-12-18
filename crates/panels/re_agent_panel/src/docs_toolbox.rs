@@ -7,7 +7,7 @@
 use futures::future::BoxFuture;
 use re_agent_tools::{AgentToolbox, ToolDefinition, ToolEffect, ToolError, ToolOutput};
 use re_build_info::CrateVersion;
-use re_http::{BufferedResponse, SMALL_REQUEST_TIMEOUT, StatusCode};
+use re_http::{BufferedResponse, SMALL_REQUEST_TIMEOUT, StatusCode, Url};
 use serde_json::{Map, Value, json};
 
 /// The one tool of [`DocsToolbox`].
@@ -39,26 +39,45 @@ enum DocsError {
     )]
     InvalidPath { path: String },
 
+    #[error("Failed to build the URL of the docs file `{path}`: {err}")]
+    InvalidUrl {
+        path: DocsPath,
+        err: url::ParseError,
+    },
+
     #[error("Failed to fetch the docs file: {err}\nURL: {url}")]
-    Fetch { err: re_http::Error, url: String },
+    Fetch { err: re_http::Error, url: Url },
 
     #[error(
         "There is no docs file `{path}` for Rerun {git_ref}. \
          Check the path: pages are under `content/`, snippets under `snippets/all/`"
     )]
-    NotFound { path: String, git_ref: String },
+    NotFound { path: DocsPath, git_ref: String },
 
     #[error("Failed to fetch the docs file: HTTP {status}\nURL: {url}")]
-    Status { status: StatusCode, url: String },
+    Status { status: StatusCode, url: Url },
 
     #[error("The docs file `{path}` is larger than {} bytes", MAX_FILE_BYTES)]
-    TooLarge { path: String },
+    TooLarge { path: DocsPath },
 
     #[error("The docs file `{path}` is not text")]
     NotText {
-        path: String,
+        path: DocsPath,
         source: std::string::FromUtf8Error,
     },
+}
+
+/// A file path relative to `docs/` of the repository, from [`normalize_path`].
+///
+/// Its segments are non-empty, not `.` or `..`, and only hold ASCII letters, digits, `.`, `_`,
+/// and `-`, so it cannot leave `docs/` and needs no escaping in a URL.
+#[derive(Clone, Debug)]
+struct DocsPath(String);
+
+impl std::fmt::Display for DocsPath {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(&self.0)
+    }
 }
 
 /// Fetches files of the Rerun docs through [`DOCS_READ`].
@@ -82,7 +101,7 @@ impl DocsToolbox {
         }
     }
 
-    fn url(&self, arguments: &Map<String, Value>) -> Result<(String, String), DocsError> {
+    fn url(&self, arguments: &Map<String, Value>) -> Result<(DocsPath, Url), DocsError> {
         let path = arguments
             .get("path")
             .ok_or(DocsError::MissingPath)?
@@ -90,7 +109,10 @@ impl DocsToolbox {
             .ok_or(DocsError::PathNotAString)?;
         let path = normalize_path(path)?;
         let url = format!("{RAW_REPOSITORY_URL}/{}/docs/{path}", self.git_ref);
-        Ok((path, url))
+        match Url::parse(&url) {
+            Ok(url) => Ok((path, url)),
+            Err(err) => Err(DocsError::InvalidUrl { path, err }),
+        }
     }
 }
 
@@ -120,7 +142,11 @@ impl AgentToolbox for DocsToolbox {
             Err(err) => return Box::pin(std::future::ready(Err(err.into()))),
         };
 
-        let response = re_http::fetch(re_http::client().get(&url).timeout(SMALL_REQUEST_TIMEOUT));
+        let response = re_http::fetch(
+            re_http::client()
+                .get(url.clone())
+                .timeout(SMALL_REQUEST_TIMEOUT),
+        );
 
         let git_ref = self.git_ref.clone();
         Box::pin(async move {
@@ -150,7 +176,7 @@ fn git_ref(version: CrateVersion<'_>) -> String {
 /// `path` relative to `docs/`, or an error if it could leave `docs/` or is not a plain path.
 ///
 /// A leading `/` or `docs/` is dropped, so that a path copied from the repository also works.
-fn normalize_path(path: &str) -> Result<String, DocsError> {
+fn normalize_path(path: &str) -> Result<DocsPath, DocsError> {
     let invalid = || DocsError::InvalidPath {
         path: path.chars().take(MAX_PATH_LEN).collect(),
     };
@@ -170,7 +196,7 @@ fn normalize_path(path: &str) -> Result<String, DocsError> {
                 .all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '-'))
     };
     if trimmed.split('/').all(is_plain_segment) {
-        Ok(trimmed.to_owned())
+        Ok(DocsPath(trimmed.to_owned()))
     } else {
         Err(invalid())
     }
@@ -178,33 +204,31 @@ fn normalize_path(path: &str) -> Result<String, DocsError> {
 
 fn handle_response(
     response: Result<BufferedResponse, re_http::Error>,
-    path: &str,
-    url: &str,
+    path: &DocsPath,
+    url: &Url,
     git_ref: &str,
 ) -> Result<String, DocsError> {
     let response = response.map_err(|err| DocsError::Fetch {
         err,
-        url: url.to_owned(),
+        url: url.clone(),
     })?;
     if response.status == StatusCode::NOT_FOUND {
         return Err(DocsError::NotFound {
-            path: path.to_owned(),
+            path: path.clone(),
             git_ref: git_ref.to_owned(),
         });
     }
     if !response.is_success() {
         return Err(DocsError::Status {
             status: response.status,
-            url: url.to_owned(),
+            url: url.clone(),
         });
     }
     if MAX_FILE_BYTES < response.bytes.len() {
-        return Err(DocsError::TooLarge {
-            path: path.to_owned(),
-        });
+        return Err(DocsError::TooLarge { path: path.clone() });
     }
     String::from_utf8(response.bytes.into()).map_err(|source| DocsError::NotText {
-        path: path.to_owned(),
+        path: path.clone(),
         source,
     })
 }
@@ -272,7 +296,7 @@ mod tests {
             "/content/agents/mcp.md",
             "docs/content/agents/mcp.md",
         ] {
-            assert_eq!(url(json!(path)).expect(path), expected);
+            assert_eq!(url(json!(path)).expect(path).as_str(), expected);
         }
 
         for path in [
@@ -294,19 +318,15 @@ mod tests {
 
     #[test]
     fn reports_a_missing_file_with_the_path_and_version() {
+        let url: Url = "https://example.com/x.md".parse().expect("a valid URL");
         let response = BufferedResponse {
-            url: "https://example.com/x.md".parse().expect("a valid URL"),
+            url: url.clone(),
             status: StatusCode::NOT_FOUND,
             headers: Default::default(),
             bytes: "404: Not Found".into(),
         };
-        let err = handle_response(
-            Ok(response),
-            "content/x.md",
-            "https://example.com/x.md",
-            "0.45.0",
-        )
-        .expect_err("404");
+        let path = DocsPath("content/x.md".to_owned());
+        let err = handle_response(Ok(response), &path, &url, "0.45.0").expect_err("404");
         assert!(matches!(err, DocsError::NotFound { .. }));
         assert!(err.to_string().contains("`content/x.md` for Rerun 0.45.0"));
     }
