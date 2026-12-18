@@ -66,6 +66,6 @@ impl<'de> serde::Deserialize<'de> for FolderUri {
     {
         String::deserialize(deserializer)?
             .parse::<Self>()
-            .map_err(|err| serde::de::Error::custom(err.to_string()))
+            .map_err(serde::de::Error::custom)
     }
 }

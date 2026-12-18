@@ -243,7 +243,7 @@ impl<'de> serde::Deserialize<'de> for DatasetUri {
     {
         String::deserialize(deserializer)?
             .parse::<Self>()
-            .map_err(|err| serde::de::Error::custom(err.to_string()))
+            .map_err(serde::de::Error::custom)
     }
 }
 
