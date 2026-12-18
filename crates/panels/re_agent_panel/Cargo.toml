@@ -43,6 +43,7 @@ re_catalog_tools.workspace = true
 re_http.workspace = true
 re_log.workspace = true
 re_log_channel.workspace = true
+re_media_type.workspace = true
 re_protos.workspace = true
 re_redap_client.workspace = true
 re_sdk_types.workspace = true

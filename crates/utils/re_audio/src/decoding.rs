@@ -1,5 +1,6 @@
 use std::io::Cursor;
 
+use re_media_type::MediaType;
 use symphonia::core::audio::sample::Sample as _;
 use symphonia::core::audio::{Channels, Position};
 use symphonia::core::codecs::audio::{AudioDecoder, AudioDecoderOptions};
@@ -52,12 +53,15 @@ pub enum AudioDecodeError {
 /// `media_type` (e.g. `audio/aac`) is a hint for the container probe.
 /// Raw ADTS AAC streams have no reliable magic bytes, so the hint matters for them.
 /// A wrong hint is harmless for formats with magic bytes, since the probe checks those first.
-pub fn decode(bytes: &[u8], media_type: Option<&str>) -> Result<AudioBuffer, AudioDecodeError> {
+pub fn decode(
+    bytes: &[u8],
+    media_type: Option<&MediaType>,
+) -> Result<AudioBuffer, AudioDecodeError> {
     re_tracing::profile_function!();
 
     let mut hint = Hint::new();
     if let Some(media_type) = media_type {
-        hint.mime_type(media_type);
+        hint.mime_type(media_type.as_str());
         if let Some(extension) = extension_for_media_type(media_type) {
             hint.with_extension(extension);
         }
@@ -212,8 +216,8 @@ fn make_decoder(
     Ok((track.id, decoder))
 }
 
-fn extension_for_media_type(media_type: &str) -> Option<&'static str> {
-    match media_type {
+fn extension_for_media_type(media_type: &MediaType) -> Option<&'static str> {
+    match media_type.as_str() {
         "audio/wav" | "audio/x-wav" | "audio/wave" | "audio/vnd.wave" => Some("wav"),
         "audio/aac" | "audio/aacp" => Some("aac"),
         "audio/mpeg" | "audio/mp3" => Some("mp3"),
@@ -263,7 +267,7 @@ mod tests {
 
     #[test]
     fn decode_wav() {
-        let buffer = decode(WAV, Some("audio/wav")).unwrap();
+        let buffer = decode(WAV, Some(&MediaType::WAV)).unwrap();
         assert_is_two_second_sine(&buffer, 1e-6, 0.01);
     }
 
@@ -275,13 +279,13 @@ mod tests {
 
     #[test]
     fn decode_wav_with_wrong_hint() {
-        let buffer = decode(WAV, Some("audio/aac")).unwrap();
+        let buffer = decode(WAV, Some(&MediaType::AAC)).unwrap();
         assert_is_two_second_sine(&buffer, 1e-6, 0.01);
     }
 
     #[test]
     fn decode_aac_adts() {
-        let buffer = decode(&toreador_song(), Some("audio/aac")).unwrap();
+        let buffer = decode(&toreador_song(), Some(&MediaType::AAC)).unwrap();
         assert_eq!(buffer.sample_rate, 44100);
         assert_eq!(buffer.num_channels, 2);
         assert!(
@@ -325,6 +329,6 @@ mod tests {
     #[test]
     fn decode_garbage_fails() {
         assert!(decode(b"definitely not audio", None).is_err());
-        assert!(decode(&[], Some("audio/wav")).is_err());
+        assert!(decode(&[], Some(&MediaType::WAV)).is_err());
     }
 }

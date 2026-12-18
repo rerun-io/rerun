@@ -1233,7 +1233,7 @@ fn acp_content(output: &ToolOutput) -> ContentBlock {
         ToolOutput::Text(text) => ContentBlock::Text(TextContent::new(text.clone())),
         ToolOutput::Image { bytes, mime_type } => ContentBlock::Image(ImageContent::new(
             base64::engine::general_purpose::STANDARD.encode(bytes),
-            mime_type.clone(),
+            mime_type.to_string(),
         )),
     }
 }
@@ -1244,7 +1244,7 @@ fn rig_content(output: ToolOutput) -> ToolResultContent {
         ToolOutput::Text(text) => ToolResultContent::text(text),
         ToolOutput::Image { bytes, mime_type } => ToolResultContent::image_base64(
             base64::engine::general_purpose::STANDARD.encode(bytes),
-            ImageMediaType::from_mime_type(&mime_type),
+            ImageMediaType::from_mime_type(mime_type.as_str()),
             None,
         ),
     }
@@ -1548,7 +1548,7 @@ mod tests {
             Box::pin(async {
                 Ok(vec![ToolOutput::Image {
                     bytes: Arc::from([0_u8].as_slice()),
-                    mime_type: "image/png".to_owned(),
+                    mime_type: re_media_type::MediaType::PNG,
                 }])
             })
         }

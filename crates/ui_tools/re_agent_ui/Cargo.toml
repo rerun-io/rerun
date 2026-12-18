@@ -31,6 +31,7 @@ re_async.workspace = true
 re_error.workspace = true
 re_format.workspace = true
 re_log.workspace = true
+re_media_type.workspace = true
 re_tracing.workspace = true
 re_ui.workspace = true
 

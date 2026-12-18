@@ -128,7 +128,8 @@ impl AudioAssetCache {
 
 fn decode(bytes: &[u8], media_type: Option<&MediaType>) -> DecodeResult {
     // The player only outputs stereo, so fold surround sources down once here.
-    let buffer = re_audio::decode(bytes, media_type.map(|mt| mt.as_str()))?.downmix_to_stereo();
+    let media_type = media_type.map(|mt| re_media_type::MediaType::from(mt.as_str()));
+    let buffer = re_audio::decode(bytes, media_type.as_ref())?.downmix_to_stereo();
     let envelope = buffer.waveform_envelope(ENVELOPE_BUCKETS);
     Ok(Arc::new(DecodedAudio {
         buffer: Arc::new(buffer),

@@ -20,6 +20,7 @@ all-features = true
 
 [dependencies]
 re_log.workspace = true
+re_media_type.workspace = true
 
 ahash.workspace = true
 futures.workspace = true

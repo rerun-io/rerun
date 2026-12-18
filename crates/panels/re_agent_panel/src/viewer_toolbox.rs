@@ -230,7 +230,7 @@ impl AgentToolbox for ViewerToolbox {
             {
                 return Ok(vec![ToolOutput::Image {
                     bytes: png.as_slice().into(),
-                    mime_type: "image/png".to_owned(),
+                    mime_type: re_media_type::MediaType::PNG,
                 }]);
             }
             let json = re_viewer_control_tools::response_json(&operation, &response)

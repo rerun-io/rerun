@@ -29,6 +29,7 @@ re_agent_tools.workspace = true
 re_async.workspace = true
 re_error.workspace = true
 re_log.workspace = true
+re_media_type.workspace = true
 re_tls.workspace = true
 
 agent-client-protocol-schema.workspace = true

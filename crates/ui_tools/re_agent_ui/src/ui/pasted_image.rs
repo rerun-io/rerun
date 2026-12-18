@@ -2,6 +2,7 @@
 //! attached to a queued prompt.
 
 use re_agent::PromptImage;
+use re_media_type::MediaType;
 
 /// Longest edge, in pixels, an attached image is scaled down to before it is sent.
 ///
@@ -10,7 +11,7 @@ use re_agent::PromptImage;
 const MAX_EDGE: u32 = 1568;
 
 /// The MIME type attached images are encoded as. PNG keeps screenshot text sharp.
-const MIME_TYPE: &str = "image/png";
+const MIME_TYPE: MediaType = MediaType::PNG;
 
 /// Encodes a pasted image for sending, and returns it alongside the pixels to preview it with.
 ///
@@ -62,7 +63,7 @@ fn encode_image(
     Ok((
         PromptImage {
             bytes: bytes.into(),
-            mime_type: MIME_TYPE.to_owned(),
+            mime_type: MIME_TYPE,
             resolution,
         },
         preview,

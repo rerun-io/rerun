@@ -48,7 +48,7 @@ fn content(output: ToolOutput) -> ContentBlock {
         ToolOutput::Text(text) => ContentBlock::text(text),
         ToolOutput::Image { bytes, mime_type } => ContentBlock::image(
             base64::engine::general_purpose::STANDARD.encode(bytes),
-            mime_type,
+            mime_type.to_string(),
         ),
     }
 }

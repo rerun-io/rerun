@@ -1,6 +1,7 @@
 use js_sys::Uint8Array;
 use wasm_bindgen::JsCast as _;
 
+use re_media_type::MediaType;
 use re_tuid::Tuid;
 
 use super::web_image_queue;
@@ -11,15 +12,15 @@ use crate::{ChromaSubsamplingModes, DecodeError, FrameResult, Sender, VideoDataD
 
 pub struct DecodeJob {
     chunk: Chunk,
-    mime_type: String,
+    media_type: MediaType,
     output_sender: Sender<FrameResult>,
 }
 
 impl DecodeJob {
     pub async fn run(self) {
-        let result = match decode_image_with_browser(&self.chunk, &self.mime_type).await {
+        let result = match decode_image_with_browser(&self.chunk, &self.media_type).await {
             Ok(frame) => Ok(frame),
-            Err(_) => decode_image_on_cpu(self.chunk, &self.mime_type),
+            Err(_) => decode_image_on_cpu(self.chunk, &self.media_type),
         };
         self.output_sender.send(result).ok();
     }
@@ -28,7 +29,7 @@ impl DecodeJob {
 pub struct WebImageDecoder {
     /// Groups this decoder's jobs for round-robin scheduling and cancellation on reset or drop.
     id: Tuid,
-    image_mime_type: String,
+    image_media_type: MediaType,
     bit_depth: Option<u8>,
     chroma_subsampling: Option<ChromaSubsamplingModes>,
     output_sender: Sender<FrameResult>,
@@ -41,7 +42,7 @@ impl WebImageDecoder {
     ) -> Option<Self> {
         Some(Self {
             id: Tuid::new(),
-            image_mime_type: video_descr.image_codec_mime_type()?.to_owned(),
+            image_media_type: video_descr.image_codec_mime_type()?.into(),
             bit_depth: video_descr
                 .encoding_details
                 .as_ref()
@@ -58,19 +59,19 @@ impl WebImageDecoder {
 impl AsyncDecoder for WebImageDecoder {
     fn submit_chunk(&mut self, chunk: Chunk) -> Result<()> {
         let output_sender = self.output_sender.clone();
-        let mime_type = self.image_mime_type.clone();
+        let media_type = self.image_media_type.clone();
         if should_decode_on_cpu(self.bit_depth, self.chroma_subsampling) {
             // Unlike `createImageBitmap` requests, CPU decodes cannot overlap on the main thread.
             // `spawn_local` defers the work, but limiting its duration would require a time budget.
             re_async::spawn_local(async move {
                 output_sender
-                    .send(decode_image_on_cpu(chunk, &mime_type))
+                    .send(decode_image_on_cpu(chunk, &media_type))
                     .ok();
             });
         } else {
             let job = DecodeJob {
                 chunk,
-                mime_type,
+                media_type,
                 output_sender,
             };
             web_image_queue::enqueue(self.id, job);
@@ -81,7 +82,7 @@ impl AsyncDecoder for WebImageDecoder {
     fn reset(&mut self, descr: &VideoDataDescription) -> Result<()> {
         web_image_queue::cancel_pending(self.id);
         if let Some(encoding_details) = &descr.encoding_details {
-            self.image_mime_type = encoding_details.codec_string.clone();
+            self.image_media_type = encoding_details.codec_string.as_str().into();
             self.bit_depth = encoding_details.bit_depth;
             self.chroma_subsampling = encoding_details.chroma_subsampling;
         }
@@ -103,15 +104,15 @@ fn frame_info(chunk: &Chunk) -> FrameInfo {
     }
 }
 
-async fn decode_image_with_browser(chunk: &Chunk, mime_type: &str) -> Result<Frame> {
+async fn decode_image_with_browser(chunk: &Chunk, media_type: &MediaType) -> Result<Frame> {
     // Create a Blob from the image data.
     let uint8_array = Uint8Array::from(chunk.data.as_slice());
     let parts = js_sys::Array::new();
     parts.push(&uint8_array);
 
     let options = web_sys::BlobPropertyBag::new();
-    if !mime_type.is_empty() {
-        options.set_type(mime_type);
+    if !media_type.as_str().is_empty() {
+        options.set_type(media_type.as_str());
     }
 
     let blob =
@@ -171,8 +172,8 @@ async fn decode_image_with_browser(chunk: &Chunk, mime_type: &str) -> Result<Fra
     })
 }
 
-fn decode_image_on_cpu(chunk: Chunk, mime_type: &str) -> Result<Frame> {
-    let image_format = image::ImageFormat::from_mime_type(mime_type)
+fn decode_image_on_cpu(chunk: Chunk, media_type: &MediaType) -> Result<Frame> {
+    let image_format = image::ImageFormat::from_mime_type(media_type.as_str())
         .or_else(|| image::guess_format(chunk.data.as_slice()).ok())
         .ok_or(DecodeError::WaitingForCodecDetails)?;
 

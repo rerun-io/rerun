@@ -906,7 +906,7 @@ mod tests {
             text: "what is wrong here?".to_owned(),
             images: vec![PromptImage {
                 bytes: Arc::from([0_u8].as_slice()),
-                mime_type: "image/png".to_owned(),
+                mime_type: re_media_type::MediaType::PNG,
                 resolution: [800, 600],
             }],
         });

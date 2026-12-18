@@ -150,7 +150,7 @@ fn tool_output(content: Content) -> ToolOutput {
         Content::Text(text) => ToolOutput::Text(text),
         Content::Image { bytes, mime_type } => ToolOutput::Image {
             bytes: bytes.into(),
-            mime_type,
+            mime_type: mime_type.as_str().into(),
         },
     }
 }

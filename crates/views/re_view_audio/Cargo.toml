@@ -30,6 +30,7 @@ re_entity_db.workspace = true
 re_format.workspace = true
 re_log.workspace = true
 re_log_types.workspace = true
+re_media_type.workspace = true
 re_sdk_types.workspace = true
 re_tracing.workspace = true
 re_ui.workspace = true

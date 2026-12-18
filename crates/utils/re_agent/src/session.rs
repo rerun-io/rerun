@@ -64,7 +64,7 @@ pub struct PromptImage {
     pub bytes: Arc<[u8]>,
 
     /// The MIME type of `bytes`, e.g. `image/png`.
-    pub mime_type: String,
+    pub mime_type: re_media_type::MediaType,
 
     /// Width and height of the encoded image, in pixels.
     pub resolution: [usize; 2],
@@ -726,7 +726,7 @@ impl AgentSession {
                 );
                 blocks.push(ContentBlock::Image(ImageContent::new(
                     data,
-                    image.mime_type.clone(),
+                    image.mime_type.to_string(),
                 )));
             } else {
                 for_files.push(image);
@@ -786,7 +786,7 @@ impl AgentSession {
         let dir = self.images.dir.as_ref()?.path();
 
         self.images.written += 1;
-        let extension = image.mime_type.rsplit('/').next().unwrap_or("png");
+        let extension = image.mime_type.image_extension().unwrap_or("png");
         let path = dir.join(format!("pasted-{}.{extension}", self.images.written));
         match std::fs::write(&path, &image.bytes) {
             Ok(()) => Some(path),
@@ -1938,7 +1938,7 @@ mod tests {
         });
         let image = PromptImage {
             bytes: Arc::from([0_u8].as_slice()),
-            mime_type: "image/png".to_owned(),
+            mime_type: re_media_type::MediaType::PNG,
             resolution: [8, 6],
         };
         session.transcript.push_user(Prompt {

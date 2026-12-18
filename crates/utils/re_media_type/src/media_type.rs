@@ -91,6 +91,15 @@ impl MediaType {
     pub fn is_video(&self) -> bool {
         self.0.starts_with("video/")
     }
+
+    /// The file extension of an image, e.g. `png` for `image/png`.
+    ///
+    /// This is the subtype of an `image/…` media type, so `image/jpeg` gives `jpeg`.
+    /// Returns `None` if the top-level type is not `image`.
+    #[inline]
+    pub fn image_extension(&self) -> Option<&str> {
+        self.as_str().strip_prefix("image/")
+    }
 }
 
 impl std::fmt::Display for MediaType {
@@ -138,6 +147,14 @@ mod tests {
         ] {
             assert!(!MediaType::from(text).is_video(), "{text:?}");
         }
+    }
+
+    #[test]
+    fn image_extension() {
+        assert_eq!(MediaType::PNG.image_extension(), Some("png"));
+        assert_eq!(MediaType::JPEG.image_extension(), Some("jpeg"));
+        assert_eq!(MediaType::MP4.image_extension(), None);
+        assert_eq!(MediaType::from("images/png").image_extension(), None);
     }
 
     #[test]

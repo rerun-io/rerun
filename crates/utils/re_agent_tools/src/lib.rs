@@ -135,7 +135,7 @@ pub enum ToolOutput {
         bytes: Arc<[u8]>,
 
         /// The MIME type of `bytes`, e.g. `image/png`.
-        mime_type: String,
+        mime_type: re_media_type::MediaType,
     },
 }
 

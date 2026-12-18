@@ -21,7 +21,7 @@ all-features = true
 default = ["decoding", "output"]
 
 ## Decode audio files (WAV, AAC, MP3, FLAC, Ogg Vorbis, M4A) with `symphonia`.
-decoding = ["dep:symphonia"]
+decoding = ["dep:re_media_type", "dep:symphonia"]
 
 ## Play audio through the system's default output device.
 ##
@@ -40,6 +40,7 @@ output = [
 re_byte_size = { workspace = true, features = ["emath"] }
 re_format.workspace = true
 re_log.workspace = true
+re_media_type = { workspace = true, optional = true }
 re_mutex.workspace = true
 re_tracing.workspace = true
 

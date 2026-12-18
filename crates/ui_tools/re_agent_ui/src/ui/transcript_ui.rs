@@ -509,7 +509,7 @@ fn user_message_ui(ui: &mut egui::Ui, prompt: &Prompt, id: egui::Id) -> egui::Re
 fn attached_image_ui(ui: &mut egui::Ui, image: &PromptImage, id: egui::Id) {
     // The bytes are already encoded, so egui's loaders decode and cache them: the URI only has
     // to be stable across frames and unique to this image.
-    let extension = image.mime_type.rsplit('/').next().unwrap_or("png");
+    let extension = image.mime_type.image_extension().unwrap_or("png");
     let uri = format!("bytes://{}.{extension}", id.short_debug_format());
     // Shown at its own size, shrunk to fit but never blown up: a pasted screenshot is read, and
     // upscaling only softens it.

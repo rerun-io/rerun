@@ -803,7 +803,7 @@ fn pasted_image() -> PromptImage {
         .expect("a solid PNG always encodes");
     PromptImage {
         bytes: bytes.into(),
-        mime_type: "image/png".to_owned(),
+        mime_type: re_media_type::MediaType::PNG,
         resolution,
     }
 }
