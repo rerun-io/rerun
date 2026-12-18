@@ -53,3 +53,4 @@ Internal, not aimed at users of the SDK:
 - If the task is deterministic, write a script (and test it) instead of a skill; a skill is for decisions that need judgement.
 - For concepts, link to the docs and summarize briefly; don't restate them, and recommend rather than prescribe.
 - Leave out facts that will go stale (server limits, current versions) and things any model already knows.
+- Before adding a rule to a skill, put single-tool contracts in MCP tool schemas or instructions instead of duplicating them in skills.
