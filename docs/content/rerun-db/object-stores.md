@@ -32,6 +32,9 @@ If you need to move or update a recording, [unregister it and register its repla
 ### S3-compatible object stores
 
 - **Registration.** Rerun DB needs read access to the RRDs.
+  It signs requests with an access key ID and secret access key that you create in your store.
+  Give the key read-only access to the recording bucket, so Rerun DB can read the RRDs.
+  Share the key with the Rerun team over a secure channel.
   The endpoint must support byte-range `GET` requests, including suffix ranges (`bytes=-N`).
   Rerun DB uses suffix ranges to read the RRD footer during registration.
   If you register a whole prefix, also grant permission to list the objects under that prefix.
@@ -46,9 +49,9 @@ If you need to move or update a recording, [unregister it and register its repla
 
 | Object Store | Providing access to Rerun DB |
 | --- | --- |
-| Cloudflare R2 | Provide the bucket name and your account’s S3 API endpoint. R2 uses `auto` as the signing region. [Cloudflare R2 endpoints](https://developers.cloudflare.com/r2/api/s3/api/) |
-| Backblaze B2 | Provide the bucket name and region, and grant read access with a B2 application key. The S3 endpoint has the form `https://s3.<region>.backblazeb2.com`. [Backblaze B2 endpoints](https://www.backblaze.com/docs/cloud-storage-call-the-s3-compatible-api) |
-| Other S3-compatible stores | Give Rerun the endpoint and signing region so you can verify registration and playback with a recording from your deployment. |
+| Cloudflare R2 | Provide the bucket name and your account’s S3 API endpoint. Create an [R2 API token](https://developers.cloudflare.com/r2/api/tokens/) with **Object Read only** permission for the bucket, and use its access key ID and secret access key. R2 uses `auto` as the signing region. [Cloudflare R2 endpoints](https://developers.cloudflare.com/r2/api/s3/api/) |
+| Backblaze B2 | Provide the bucket name and region. Create a B2 application key with **Read Only** access to the bucket, and use its key ID and application key. The S3 endpoint has the form `https://s3.<region>.backblazeb2.com`. [Backblaze B2 endpoints](https://www.backblaze.com/docs/cloud-storage-call-the-s3-compatible-api) |
+| Other S3-compatible stores | Provide the endpoint and signing region, and create an access key ID and secret access key with read-only access to the bucket, so you can verify registration and playback with a recording from your deployment. |
 
 ### Request rates and regions
 
@@ -259,6 +262,7 @@ For multipart uploads, SDK versions 0.44 and 0.45 send the parts of each file in
 
 Ask Rerun to enable uploads to a prefix in your S3 bucket, such as `s3://my-bucket/incoming/`.
 Grant your deployment's AWS role [read access](#grant-access-to-an-aws-role) and permission to write objects and manage multipart uploads under that prefix.
+For an S3-compatible store, grant the same permissions to its access key.
 If you encrypt the destination with a customer-managed KMS key, grant the role `kms:GenerateDataKey` and `kms:Decrypt` on that key. [S3 permissions for encrypted multipart uploads](https://docs.aws.amazon.com/AmazonS3/latest/API/API_CreateMultipartUpload.html)
 
 Connect to your deployment's API URL (for example, `rerun://api.example.cloud.rerun.io`) and open the destination dataset by name.
