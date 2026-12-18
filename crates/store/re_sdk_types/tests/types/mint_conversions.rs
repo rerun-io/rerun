@@ -132,6 +132,24 @@ fn quaternion() {
 }
 
 #[test]
+fn rotation_axis_angle() {
+    use std::f32::consts::PI;
+
+    let rotation = |axis: [f32; 3]| {
+        let rotation = encodings::RotationAxisAngle::new(axis, encodings::Angle::from_radians(PI));
+        mint::Quaternion::<f32>::try_from(rotation)
+    };
+
+    // The axis does not need to be normalized:
+    assert!(rotation([0.0, 0.0, 1.0]).is_ok());
+    assert_eq!(rotation([0.0, 0.0, 2.0]), rotation([0.0, 0.0, 1.0]));
+
+    assert_eq!(rotation([0.0, 0.0, 0.0]), Err(()));
+    assert_eq!(rotation([0.0, f32::NAN, 0.0]), Err(()));
+    assert_eq!(rotation([0.0, f32::INFINITY, 0.0]), Err(()));
+}
+
+#[test]
 fn mat3() {
     let m = [
         [1.0, 2.0, 3.0], //

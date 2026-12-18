@@ -45,11 +45,20 @@ impl TryFrom<RotationAxisAngle> for glam::Quat {
 }
 
 #[cfg(feature = "mint")]
-impl From<RotationAxisAngle> for mint::Quaternion<f32> {
+impl TryFrom<RotationAxisAngle> for mint::Quaternion<f32> {
+    type Error = ();
+
     #[inline]
-    fn from(val: RotationAxisAngle) -> Self {
-        let (s, c) = (val.angle.radians() * 0.5).sin_cos();
-        [val.axis.x() * s, val.axis.y() * s, val.axis.z() * s, c].into()
+    fn try_from(val: RotationAxisAngle) -> Result<Self, ()> {
+        let [x, y, z] = val.axis.0;
+        let length_recip = (x * x + y * y + z * z).sqrt().recip();
+        if 0.0 < length_recip && length_recip.is_finite() {
+            let (sin, cos) = (val.angle.radians() * 0.5).sin_cos();
+            let [x, y, z] = [x, y, z].map(|v| v * length_recip * sin);
+            Ok([x, y, z, cos].into())
+        } else {
+            Err(())
+        }
     }
 }
 
