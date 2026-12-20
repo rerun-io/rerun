@@ -1275,4 +1275,215 @@ mod tests {
         let [r, _, _, _] = center_color_after_drawing_point(1.0);
         assert_eq!(r, 0, "point should be occluded by near depth");
     }
+
+    /// Renders `add_drawables` into a `SIZE x SIZE` view with `MsaaMode::Off` and returns RGBA8 pixels.
+    fn render_no_msaa(
+        ctx: &mut RenderContext,
+        projection_from_view: Projection,
+        add_drawables: impl FnOnce(&RenderContext, &mut ViewBuilder),
+    ) -> Vec<[u8; 4]> {
+        let output_texture = ctx.device.create_texture(&wgpu::TextureDescriptor {
+            label: None,
+            size: wgpu::Extent3d {
+                width: SIZE,
+                height: SIZE,
+                depth_or_array_layers: 1,
+            },
+            mip_level_count: 1,
+            sample_count: 1,
+            dimension: wgpu::TextureDimension::D2,
+            format: ctx.output_format_color(),
+            usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC,
+            view_formats: &[],
+        });
+        let readback_buffer = ctx.device.create_buffer(&wgpu::BufferDescriptor {
+            label: None,
+            size: (SIZE * SIZE * 4) as u64,
+            usage: wgpu::BufferUsages::MAP_READ | wgpu::BufferUsages::COPY_DST,
+            mapped_at_creation: false,
+        });
+
+        ctx.execute_test_frame(|ctx| {
+            let mut view_builder = ViewBuilder::new(
+                ctx,
+                TargetConfiguration {
+                    resolution_in_pixel: [SIZE, SIZE],
+                    projection_from_view,
+                    ..Default::default()
+                },
+                ViewBuilderId::new(0),
+            )
+            .expect("Failed to create view builder");
+            add_drawables(ctx, &mut view_builder);
+            let draw_commands = view_builder.draw(ctx, Rgba::BLACK).expect("Failed to draw");
+
+            let mut composite_encoder = ctx.device.create_command_encoder(&Default::default());
+            {
+                let mut pass = composite_encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+                    label: None,
+                    color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                        view: &output_texture.create_view(&Default::default()),
+                        depth_slice: None,
+                        resolve_target: None,
+                        ops: wgpu::Operations {
+                            load: wgpu::LoadOp::Clear(wgpu::Color::BLACK),
+                            store: wgpu::StoreOp::Store,
+                        },
+                    })],
+                    depth_stencil_attachment: None,
+                    timestamp_writes: None,
+                    occlusion_query_set: None,
+                    multiview_mask: None,
+                });
+                view_builder.composite(ctx, &mut pass);
+            }
+            composite_encoder.copy_texture_to_buffer(
+                output_texture.as_image_copy(),
+                wgpu::TexelCopyBufferInfo {
+                    buffer: &readback_buffer,
+                    layout: wgpu::TexelCopyBufferLayout {
+                        offset: 0,
+                        bytes_per_row: Some(SIZE * 4),
+                        rows_per_image: None,
+                    },
+                },
+                output_texture.size(),
+            );
+            [draw_commands, composite_encoder.finish()]
+        });
+
+        readback_buffer
+            .slice(..)
+            .map_async(wgpu::MapMode::Read, |_| {});
+        ctx.device
+            .poll(wgpu::PollType::wait_indefinitely())
+            .expect("Failed to wait for readback");
+        bytemuck::pod_collect_to_vec(
+            &readback_buffer
+                .slice(..)
+                .get_mapped_range()
+                .expect("Failed to map readback buffer"),
+        )
+    }
+
+    // Regression test for https://github.com/rerun-io/rerun/issues/13046
+    #[test]
+    fn no_msaa_discards_uncovered_quad_corners() {
+        use crate::renderer::{DepthCloud, DepthCloudDrawData, DepthClouds, LineStripFlags};
+        use crate::resource_managers::ImageDataDesc;
+        use crate::{AlphaChannelUsage, Colormap, LineDrawableBuilder};
+
+        let mut ctx = RenderContext::new_test_with_config(RenderConfig {
+            msaa_mode: MsaaMode::Off,
+        });
+        let perspective = TargetConfiguration::default().projection_from_view;
+        let orthographic = Projection::Orthographic {
+            camera_mode: OrthographicCameraMode::NearPlaneCenter,
+            vertical_world_size: 2.0,
+            far_plane_distance: 100.0,
+        };
+        let pixel = |img: &[[u8; 4]], x: u32, y: u32| img[(y * SIZE + x) as usize];
+
+        // 1. Point cloud (both perspective `sphere_quad_coverage` and orthographic `circle_quad_coverage`):
+        // foreground red point drawn before a larger background blue point.
+        // Pixel (18, 18) sits inside the foreground quad [16..48, 16..48] but outside its radius.
+        for (proj, fg_r, bg_r) in [(perspective, 1.75, 5.0), (orthographic, 0.5, 0.9)] {
+            let img = render_no_msaa(&mut ctx, proj, |ctx, view| {
+                let mut points = PointCloudBuilder::new(ctx);
+                points.batch("points").add_points_slow(
+                    &[glam::vec3(0.0, 0.0, -5.0), glam::vec3(0.0, 0.0, -8.0)],
+                    &[Size::new_scene_units(fg_r), Size::new_scene_units(bg_r)],
+                    &[Color32::RED, Color32::BLUE],
+                    &[],
+                );
+                view.queue_draw(ctx, points.into_draw_data().unwrap())
+                    .unwrap();
+            });
+            assert!(matches!(
+                pixel(&img, SIZE / 2, SIZE / 2),
+                [201..=255, 0, 0, _]
+            ));
+            assert!(matches!(pixel(&img, 18, 18), [0, 0, 201..=255, _]));
+        }
+
+        // 2. Perspective depth cloud: 1x1 depth sample at z = -5 with radius 1.75 (white) over blue background.
+        let depth_img = render_no_msaa(&mut ctx, perspective, |ctx, view| {
+            let depth_tex = ctx
+                .texture_manager_2d
+                .get_or_create(
+                    0x13046,
+                    ctx,
+                    ImageDataDesc {
+                        label: "test_depth".into(),
+                        data: bytemuck::cast_slice(&[5.0_f32]).into(),
+                        format: wgpu::TextureFormat::R32Float.into(),
+                        width_height: [1, 1],
+                        alpha_channel_usage: AlphaChannelUsage::Opaque,
+                    },
+                )
+                .unwrap();
+            let depth_cloud = DepthCloudDrawData::new(
+                ctx,
+                &DepthClouds {
+                    clouds: vec![DepthCloud {
+                        world_from_rdf: glam::Affine3A::from_rotation_y(std::f32::consts::PI),
+                        depth_camera_intrinsics: glam::Mat3::IDENTITY,
+                        world_depth_from_texture_depth: 1.0,
+                        point_radius_from_world_depth: 0.35,
+                        min_max_depth_in_world: [0.0, 5.0],
+                        depth_dimensions: glam::UVec2::ONE,
+                        depth_texture: depth_tex,
+                        colormap: Colormap::Grayscale,
+                        outline_mask_id: Default::default(),
+                        picking_object_id: Default::default(),
+                    }],
+                    radius_boost_in_ui_points_for_outlines: 0.0,
+                },
+            )
+            .unwrap();
+            view.queue_draw(ctx, depth_cloud).unwrap();
+
+            let mut bg = PointCloudBuilder::new(ctx);
+            bg.batch("bg").add_points_slow(
+                &[glam::vec3(0.0, 0.0, -8.0)],
+                &[Size::new_scene_units(5.0)],
+                &[Color32::BLUE],
+                &[],
+            );
+            view.queue_draw(ctx, bg.into_draw_data().unwrap()).unwrap();
+        });
+        assert!(matches!(
+            pixel(&depth_img, SIZE / 2, SIZE / 2),
+            [201..=255, 201..=255, 201..=255, _]
+        ));
+        assert!(matches!(pixel(&depth_img, 18, 18), [0, 0, 201..=255, _]));
+
+        // 3. Round-capped line strip: segment [-0.1, 0.1] at z = -5 with radius 0.4 over blue background.
+        // Pixel (46, 21) lies inside the +X cap quad [x <= 0.5, |y| <= 0.4] but outside the round cap.
+        let line_img = render_no_msaa(&mut ctx, orthographic, |ctx, view| {
+            let mut lines = LineDrawableBuilder::new(ctx);
+            lines
+                .batch("line")
+                .add_segment(glam::vec3(-0.1, 0.0, -5.0), glam::vec3(0.1, 0.0, -5.0))
+                .radius(Size::new_scene_units(0.4))
+                .color(Color32::RED)
+                .flags(LineStripFlags::STRIP_FLAGS_OUTWARD_EXTENDING_ROUND_CAPS);
+            view.queue_draw(ctx, lines.into_draw_data().unwrap())
+                .unwrap();
+
+            let mut bg = PointCloudBuilder::new(ctx);
+            bg.batch("bg").add_points_slow(
+                &[glam::vec3(0.0, 0.0, -8.0)],
+                &[Size::new_scene_units(0.9)],
+                &[Color32::BLUE],
+                &[],
+            );
+            view.queue_draw(ctx, bg.into_draw_data().unwrap()).unwrap();
+        });
+        assert!(matches!(
+            pixel(&line_img, SIZE / 2, SIZE / 2),
+            [201..=255, 0, 0, _]
+        ));
+        assert!(matches!(pixel(&line_img, 46, 21), [0, 0, 201..=255, _]));
+    }
 }

@@ -94,7 +94,7 @@ use crate::wgpu_resources::{
     RenderPipelineDesc,
 };
 use crate::{
-    DepthOffset, DrawableCollector, Label, LineDrawableBuilder, OutlineMaskPreference,
+    DepthOffset, DrawableCollector, Label, LineDrawableBuilder, MsaaMode, OutlineMaskPreference,
     PickingLayerObjectId, PickingLayerProcessor, include_shader_module,
 };
 
@@ -711,13 +711,17 @@ impl Renderer for LineRenderer {
             .shader_modules
             .get_or_create(ctx, &include_shader_module!("../../shader/lines.wgsl"));
 
-        // Opaque variant: relies on alpha-to-coverage MSAA for edge anti-aliasing.
+        // Opaque variant: uses alpha-to-coverage MSAA when enabled, or `fs_main_discard` when MSAA is off.
+        let opaque_fragment_entrypoint = match ctx.render_config().msaa_mode {
+            MsaaMode::Off => "fs_main_discard",
+            MsaaMode::Msaa4x => "fs_main",
+        };
         let render_pipeline_desc_color_opaque = RenderPipelineDesc {
             label: "LineRenderer::render_pipeline_color_opaque".into(),
             pipeline_layout,
             vertex_entrypoint: "vs_main".into(),
             vertex_handle: shader_module,
-            fragment_entrypoint: "fs_main".into(),
+            fragment_entrypoint: opaque_fragment_entrypoint.into(),
             fragment_handle: shader_module,
             vertex_buffers: smallvec![],
             render_targets: smallvec![Some(ViewBuilder::MAIN_TARGET_ALPHA_TO_COVERAGE_COLOR_STATE)],
@@ -737,6 +741,7 @@ impl Renderer for LineRenderer {
             ctx,
             &RenderPipelineDesc {
                 label: "LineRenderer::render_pipeline_color_alpha_blended".into(),
+                fragment_entrypoint: "fs_main".into(),
                 render_targets: smallvec![Some(wgpu::ColorTargetState {
                     format: ViewBuilder::MAIN_TARGET_COLOR_FORMAT,
                     blend: Some(wgpu::BlendState::PREMULTIPLIED_ALPHA_BLENDING),

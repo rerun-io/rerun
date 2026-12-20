@@ -39,7 +39,7 @@ use crate::wgpu_resources::{
     GpuRenderPipelineHandle, GpuRenderPipelinePoolAccessor, PipelineLayoutDesc, RenderPipelineDesc,
 };
 use crate::{
-    DepthOffset, DrawableCollector, Label, OutlineMaskPreference, PointCloudBuilder,
+    DepthOffset, DrawableCollector, Label, MsaaMode, OutlineMaskPreference, PointCloudBuilder,
     include_shader_module,
 };
 
@@ -772,12 +772,16 @@ impl Renderer for PointCloudRenderer {
             .shader_modules
             .get_or_create(ctx, &shader_module_desc);
 
+        let opaque_fragment_entrypoint = match ctx.render_config().msaa_mode {
+            MsaaMode::Off => "fs_main_discard",
+            MsaaMode::Msaa4x => "fs_main",
+        };
         let render_pipeline_desc_color = RenderPipelineDesc {
             label: "PointCloudRenderer::render_pipeline_color".into(),
             pipeline_layout,
             vertex_entrypoint: "vs_main".into(),
             vertex_handle: shader_module,
-            fragment_entrypoint: "fs_main".into(),
+            fragment_entrypoint: opaque_fragment_entrypoint.into(),
             fragment_handle: shader_module,
             vertex_buffers: smallvec![],
             render_targets: smallvec![Some(ViewBuilder::MAIN_TARGET_ALPHA_TO_COVERAGE_COLOR_STATE)],
@@ -786,7 +790,7 @@ impl Renderer for PointCloudRenderer {
                 ..Default::default()
             },
             depth_stencil: Some(ViewBuilder::MAIN_TARGET_DEFAULT_DEPTH_STATE),
-            // We discard pixels to do the round cutout, therefore we need to calculate our own sampling mask.
+            // Round cutouts use alpha-to-coverage when MSAA is enabled, or `fs_main_discard` when disabled.
             multisample: ViewBuilder::main_target_default_msaa_state(ctx.render_config(), true),
         };
         let render_pipeline_color =
@@ -799,6 +803,7 @@ impl Renderer for PointCloudRenderer {
             ctx,
             &RenderPipelineDesc {
                 label: "PointCloudRenderer::render_pipeline_color_alpha_blended".into(),
+                fragment_entrypoint: "fs_main".into(),
                 render_targets: smallvec![Some(wgpu::ColorTargetState {
                     format: ViewBuilder::MAIN_TARGET_COLOR_FORMAT,
                     blend: Some(wgpu::BlendState::PREMULTIPLIED_ALPHA_BLENDING),

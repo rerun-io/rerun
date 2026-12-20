@@ -204,9 +204,8 @@ fn coverage(
     }
 }
 
-@fragment
-fn fs_main(in: VertexOut) -> @location(0) vec4f {
-    var coverage = coverage(
+fn resolved_coverage(in: VertexOut) -> f32 {
+    var cov = coverage(
         in.pos_in_world,
         in.point_radius,
         in.point_pos_in_world,
@@ -214,19 +213,27 @@ fn fs_main(in: VertexOut) -> @location(0) vec4f {
     );
 
     if frame.deterministic_rendering == 1 {
-        coverage = step(0.5, coverage);
+        cov = step(0.5, cov);
     }
 
-    // As per benchmarking on Apple Silicon M5, putting a discard can be
-    // a significant pessimization in high-overdraw situations and at best only a very mild optimization.
-    // Desktop graphics cards like the tested RTX4070 do not exhibit this behavior and aren't affected by it at all.
-    // This is likely due to Apple Silicon being a tile based GPU, it's still a bit surprising though int he presence of alpha-to-coverage.
-    // (Disabling alpha-to-coverage also shows performance benefits _independently_ of the discard instructions)
-    // if coverage < 0.001 {
-    //     discard;
-    // }
+    return cov;
+}
 
-    return vec4f(in.point_color.rgb, in.point_color.a * coverage);
+// Keep `fs_main` free of `discard` when MSAA alpha-to-coverage is active to avoid
+// tile-GPU overdraw pessimization (see `point_cloud.wgsl`).
+@fragment
+fn fs_main(in: VertexOut) -> @location(0) vec4f {
+    let cov = resolved_coverage(in);
+    return vec4f(in.point_color.rgb, in.point_color.a * cov);
+}
+
+@fragment
+fn fs_main_discard(in: VertexOut) -> @location(0) vec4f {
+    let cov = resolved_coverage(in);
+    if cov < 0.001 {
+        discard;
+    }
+    return vec4f(in.point_color.rgb, in.point_color.a * cov);
 }
 
 @fragment
