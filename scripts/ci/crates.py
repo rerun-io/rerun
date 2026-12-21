@@ -416,29 +416,18 @@ def bump_version(bump: Bump | str | None, pre_id: str, *, dry_run: bool, dev: bo
 
 
 def is_already_published(version: str, crate: Crate) -> bool:
+    # Yanked versions count as published: crates.io refuses to publish the same version again.
     crate_name = crate.manifest["package"]["name"]
     resp = requests.get(
-        f"https://crates.io/api/v1/crates/{crate_name}",
+        f"https://crates.io/api/v1/crates/{crate_name}/{version}",
         headers={"user-agent": USER_AGENT},
         timeout=30,
     )
-    body = resp.json()
-
-    # the request failed
+    if resp.status_code == 404:
+        return False  # New crate, or new version of an existing crate
     if not resp.ok:
-        detail = body["errors"][0]["detail"]
-        if resp.status_code == 404:
-            return False  # New crate that hasn't been published before
-        else:
-            raise Exception(f"Failed to get crate '{crate_name}': {resp.status_code} {detail}")
-
-    # crate has not been uploaded yet
-    if "versions" not in body:
-        return False
-
-    # crate has been uploaded, check every version against what we're uploading
-    uploaded_versions: list[str] = [uploaded["num"] for uploaded in body["versions"]]
-    return version in uploaded_versions
+        raise Exception(f"Failed to get crate '{crate_name}' version {version}: {resp.status_code} {resp.reason}")
+    return True
 
 
 def parse_retry_delay_secs(error_message: str) -> float | None:
@@ -736,35 +725,28 @@ def get_latest_npm_version(package_name: str) -> VersionInfo:
 
 
 def get_latest_published_version(crate_name: str, *, skip_prerelease: bool = False) -> str | None:
+    # The sparse index lists every version, including yanked ones, as one JSON object per line.
     resp = requests.get(
-        f"https://crates.io/api/v1/crates/{crate_name}",
-        headers={"user-agent": USER_AGENT},
+        sparse_index_url(crate_name),
+        headers={"user-agent": USER_AGENT, "cache-control": "no-cache"},
         timeout=30,
     )
-    body = resp.json()
-
-    if not resp.ok:
-        detail = body["errors"][0]["detail"]
-        if detail == "Not Found":
-            # First time we're publishing this crate
-            return None
-        else:
-            raise Exception(f"failed to get crate {crate_name}: {detail}")
-
-    if "versions" not in body:
+    if resp.status_code == 404:
+        # First time we're publishing this crate
         return None
+    if not resp.ok:
+        raise Exception(f"failed to get crate {crate_name} from the sparse index: {resp.status_code} {resp.reason}")
 
-    # response orders versions by semver
-    versions = body["versions"]
+    versions = [VersionInfo.parse(json.loads(line)["vers"]) for line in resp.text.splitlines() if line.strip()]
 
     if skip_prerelease:
-        for version in versions:
-            # no prerelease metadata
-            if "-" not in version["num"]:
-                return str(version["num"])
-        raise RuntimeError(f"no non-prerelease versions found for crate {crate_name}")
-    else:
-        return str(versions[0]["num"])
+        versions = [version for version in versions if version.prerelease is None]
+        if not versions:
+            raise RuntimeError(f"no non-prerelease versions found for crate {crate_name}")
+
+    if not versions:
+        return None
+    return str(max(versions))
 
 
 class Target(Enum):
