@@ -11,10 +11,10 @@ pub struct ChunkKey {
 
 impl ChunkKey {
     pub fn encode(&self) -> Result<Vec<u8>, Error> {
-        bincode::serialize(self).map_err(|err| Error::FailedToEncodeChunkKey(err.to_string()))
+        bincode::serialize(self).map_err(Error::FailedToEncodeChunkKey)
     }
 
     pub fn decode(data: &[u8]) -> Result<Self, Error> {
-        bincode::deserialize(data).map_err(|err| Error::FailedToDecodeChunkKey(err.to_string()))
+        bincode::deserialize(data).map_err(Error::FailedToDecodeChunkKey)
     }
 }

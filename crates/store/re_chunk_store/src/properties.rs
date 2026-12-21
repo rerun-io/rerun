@@ -22,6 +22,9 @@ pub enum ExtractPropertiesError {
     #[error(transparent)]
     DowncastError(#[from] re_arrow_util::DowncastError),
 
+    #[error(transparent)]
+    ChunkStore(#[from] crate::ChunkStoreError),
+
     #[error("{0}")]
     Internal(String),
 

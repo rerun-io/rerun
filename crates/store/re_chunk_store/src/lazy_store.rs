@@ -188,10 +188,7 @@ impl LazyStore {
             })
             .collect();
 
-        let chunks = self
-            .load_chunks(&ids)
-            .await
-            .map_err(|err| ExtractPropertiesError::Internal(err.to_string()))?;
+        let chunks = self.load_chunks(&ids).await?;
 
         extract_properties_from_chunks(&per_entity, &chunks)
     }

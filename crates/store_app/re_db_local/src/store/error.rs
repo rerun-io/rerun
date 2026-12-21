@@ -60,16 +60,16 @@ pub enum Error {
     RrdLoadingError(anyhow::Error),
 
     #[error("Failed to encode chunk key: {0}")]
-    FailedToEncodeChunkKey(String),
+    FailedToEncodeChunkKey(#[source] bincode::Error),
 
     #[error("Failed to decode chunk key: {0}")]
-    FailedToDecodeChunkKey(String),
+    FailedToDecodeChunkKey(#[source] bincode::Error),
 
     #[error("Invalid chunk key: {0}")]
     InvalidChunkKey(String),
 
-    #[error("Failed to extract properties: {0:#?}")]
-    FailedToExtractProperties(String),
+    #[error("Failed to extract properties: {0}")]
+    FailedToExtractProperties(#[source] Box<dyn std::error::Error + Send + Sync>),
 
     #[error("{0}")]
     SchemaConflict(String),
@@ -101,8 +101,10 @@ pub enum Error {
 
 impl Error {
     #[inline]
-    pub fn failed_to_extract_properties(err: impl std::error::Error) -> Self {
-        Self::FailedToExtractProperties(err.to_string())
+    pub fn failed_to_extract_properties(
+        err: impl std::error::Error + Send + Sync + 'static,
+    ) -> Self {
+        Self::FailedToExtractProperties(Box::new(err))
     }
 }
 
