@@ -14,9 +14,22 @@ use re_tf::{TransformFrameIdHash, TransformResolutionCache};
 static GLOBAL: mimalloc::MiMalloc = mimalloc::MiMalloc;
 
 const NUM_TIMELINES: usize = 4;
-const NUM_TIMEPOINTS: usize = 1000;
 const NUM_TIMEPOINTS_PER_ENTITY: usize = 50;
-const NUM_ENTITIES: usize = 100;
+
+// `cargo test` also runs the benchmark setup code, so keep debug fixtures small.
+#[cfg(debug_assertions)]
+mod constants {
+    pub const NUM_TIMEPOINTS: usize = 200;
+    pub const NUM_ENTITIES: usize = 5;
+}
+
+#[cfg(not(debug_assertions))]
+mod constants {
+    pub const NUM_TIMEPOINTS: usize = 1000;
+    pub const NUM_ENTITIES: usize = 100;
+}
+
+use self::constants::{NUM_ENTITIES, NUM_TIMEPOINTS};
 
 fn setup_store() -> (EntityDb, Vec<ChunkStoreEvent>) {
     let mut entity_db = EntityDb::new(StoreId::random(

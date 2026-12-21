@@ -24,19 +24,20 @@ use re_viewport_blueprint::ViewBlueprint;
 // `cargo test` also runs the benchmark setup code, so make sure they run quickly:
 #[cfg(debug_assertions)]
 mod constants {
-    pub const NUM_ROBOTS: &[usize] = &[2];
-    pub const NUM_VIEWS: &[usize] = &[1, 4];
+    pub const NUM_ROBOTS: &[usize] = &[1];
+    pub const NUM_VIEWS: &[usize] = &[1];
+    pub const NUM_FRAMES: i64 = 2;
 }
 
 #[cfg(not(debug_assertions))]
 mod constants {
     pub const NUM_ROBOTS: &[usize] = &[20, 100, 400];
     pub const NUM_VIEWS: &[usize] = &[1, 8, 32, 128];
+    pub const NUM_FRAMES: i64 = 10;
 }
 
-use self::constants::{NUM_ROBOTS, NUM_VIEWS};
+use self::constants::{NUM_FRAMES, NUM_ROBOTS, NUM_VIEWS};
 
-const NUM_FRAMES: i64 = 10;
 const NUM_LIDAR_POINTS: usize = 100;
 const NUM_CAMERAS: usize = 4;
 const IMAGE_WIDTH: u32 = 32;

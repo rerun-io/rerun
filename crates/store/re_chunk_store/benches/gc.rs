@@ -12,8 +12,20 @@ use re_sdk_types::{RowId, archetypes};
 #[global_allocator]
 static GLOBAL: mimalloc::MiMalloc = mimalloc::MiMalloc;
 
-const NUM_CHUNKS: i64 = 10_000;
-const NUM_ROWS_PER_CHUNK: i64 = 1_000;
+// `cargo test` also runs the benchmark setup code, so keep debug fixtures small.
+#[cfg(debug_assertions)]
+mod constants {
+    pub const NUM_CHUNKS: i64 = 100;
+    pub const NUM_ROWS_PER_CHUNK: i64 = 10;
+}
+
+#[cfg(not(debug_assertions))]
+mod constants {
+    pub const NUM_CHUNKS: i64 = 10_000;
+    pub const NUM_ROWS_PER_CHUNK: i64 = 1_000;
+}
+
+use self::constants::{NUM_CHUNKS, NUM_ROWS_PER_CHUNK};
 
 fn setup_store() -> ChunkStore {
     let store_id = StoreId::random(re_log_types::StoreKind::Recording, "benchmarks");

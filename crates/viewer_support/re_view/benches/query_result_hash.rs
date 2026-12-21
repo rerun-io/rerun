@@ -49,6 +49,13 @@ fn setup_query_fixture(
     (test_context, timeline, data_result, instruction)
 }
 
+// `cargo test` also runs the benchmark setup code, so keep debug fixtures small.
+#[cfg(debug_assertions)]
+const RANGE_ROW_COUNTS: &[i64] = &[1, 1_000];
+
+#[cfg(not(debug_assertions))]
+const RANGE_ROW_COUNTS: &[i64] = &[1, 100_000, 10_000_000];
+
 /// Benchmarks for the `query_result_hash` method of both latest-at and range queries.
 ///
 /// At some point it has been atrociously slow for large queries, so here we make sure it stays small.
@@ -81,7 +88,7 @@ fn query_result_hash(c: &mut Criterion) {
         });
     });
 
-    for num_rows in [1, 100_000, 10_000_000] {
+    for &num_rows in RANGE_ROW_COUNTS {
         group.bench_function(BenchmarkId::new("range", num_rows), |b| {
             let (test_context, timeline, data_result, instruction) = setup_query_fixture(num_rows);
             test_context.run(&egui::Context::default(), |viewer_ctx| {
