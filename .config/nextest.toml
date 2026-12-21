@@ -10,6 +10,19 @@ slow-timeout = { period = "30s", terminate-after = 4 }
 slow-timeout = { period = "30s", terminate-after = 4 }
 retries = 1
 
+# Schedule the slowest tests first so they do not sit on the tail with idle workers.
+[[profile.ci.overrides]]
+filter = "package(re_integration_test) & binary(integration) & (test(rapid_time_scrubbing) | test(rrd_bw_compat_test))"
+priority = 80
+
+[[profile.ci.overrides]]
+filter = "package(re_integration_test) & binary(integration)"
+priority = 40
+
+[[profile.ci.overrides]]
+filter = "(package(re_mp4_reader) & binary(integration)) | (package(re_view_spatial) & binary(integration)) | (package(re_blueprint_tree) & binary(integration)) | package(re_component_ui)"
+priority = 30
+
 # Special profile that only runs the inspection-based tests.
 # Used for all inspection targets: in-process, native `rerun-cli`, and the web viewer in a browser.
 [profile.inspection]
