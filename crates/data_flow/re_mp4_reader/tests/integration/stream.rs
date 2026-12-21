@@ -497,13 +497,16 @@ fn gop_size_forces_keyframe_spacing() {
 /// Skips when the requested output encoder is unavailable.
 fn assert_transcodes_codec_pair(fixture: &str, target: VideoCodec, label: &str) {
     let path = fixture_path(fixture);
+    // Transcode a short leading window (200 ms ≈ 6 frames at 30 fps) to keep software VP9/AV1
+    // encoding fast while still exercising multi-frame PTS monotonicity and keyframe markers.
+    let window = TimeWindow::new(Duration::ZERO, Duration::from_millis(200)).expect("valid window");
     let Some(chunks) = transcode_or_skip(
         &path,
         Mp4TranscodeOptions {
             output_codec: Some(target),
             ..Default::default()
         },
-        None,
+        Some(window),
         label,
     ) else {
         eprintln!("skipping {label}: output encoder unavailable");
