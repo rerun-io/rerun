@@ -45,6 +45,16 @@ impl Default for HarnessOptions {
 
 /// Convenience function for creating a kittest harness of the viewer App.
 pub fn viewer_harness(options: &HarnessOptions) -> Harness<'static, App> {
+    viewer_harness_and_catalog_subscribers(options).0
+}
+
+/// Like [`viewer_harness`], plus the subscribers to the events of the internal catalog.
+///
+/// The catalog does not replay events, so a test that expects the viewer to react to one must
+/// first wait for the viewer to be counted there.
+pub fn viewer_harness_and_catalog_subscribers(
+    options: &HarnessOptions,
+) -> (Harness<'static, App>, re_db_local::WatchEventsSubscribers) {
     let window_size = options.window_size.unwrap_or(egui::vec2(1024.0, 768.0));
 
     let mut harness_builder =
@@ -59,14 +69,16 @@ pub fn viewer_harness(options: &HarnessOptions) -> Harness<'static, App> {
         harness_builder = harness_builder.with_os(os);
     }
 
-    harness_builder.build_eframe(|cc| {
+    // Tests don't spawn a Viewer server, so the catalog is only reached in-process; the
+    // origin's port is just a label here.
+    let addr =
+        std::net::SocketAddr::from((std::net::Ipv4Addr::LOCALHOST, re_uri::DEFAULT_RELAY_PORT));
+    let build_info = re_build_info::cargo_build_info!();
+    let catalog = crate::internal_catalog::build(addr, build_info.clone());
+    let catalog_subscribers = catalog.watch_events_subscribers();
+
+    let harness = harness_builder.build_eframe(|cc| {
         customize_eframe_and_setup_renderer(cc).expect("Failed to customize eframe");
-        // Tests don't spawn a Viewer server, so the catalog is only reached in-process; the
-        // origin's port is just a label here.
-        let addr =
-            std::net::SocketAddr::from((std::net::Ipv4Addr::LOCALHOST, re_uri::DEFAULT_RELAY_PORT));
-        let build_info = re_build_info::cargo_build_info!();
-        let catalog = crate::internal_catalog::build(addr, build_info.clone());
         let connection_registry =
             re_redap_client::ConnectionRegistry::new_without_stored_credentials()
                 .with_internal(catalog.connection.clone(), catalog.storage_dir().to_owned());
@@ -98,7 +110,9 @@ pub fn viewer_harness(options: &HarnessOptions) -> Harness<'static, App> {
         }
 
         app
-    })
+    });
+
+    (harness, catalog_subscribers)
 }
 
 pub use re_ui::testing::{

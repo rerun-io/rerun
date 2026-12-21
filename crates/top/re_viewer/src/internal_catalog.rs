@@ -59,6 +59,13 @@ impl InternalCatalog {
             .max_decoding_message_size(re_redap_client::MAX_DECODING_MESSAGE_SIZE)
     }
 
+    /// For testing: who is subscribed to the catalog's events.
+    #[cfg(feature = "testing")]
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn watch_events_subscribers(&self) -> re_db_local::WatchEventsSubscribers {
+        self.handler.watch_events_subscribers()
+    }
+
     /// The HTTP endpoint for redeeming write grants.
     #[cfg(not(target_arch = "wasm32"))]
     pub fn write_upload_route(&self) -> axum::routing::MethodRouter {

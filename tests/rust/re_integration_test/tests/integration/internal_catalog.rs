@@ -174,7 +174,8 @@ fn mask_internal_catalog_app_id(harness: &mut egui_kittest::Harness<'_, re_viewe
 async fn internal_catalog_revealed_by_catalog_api() {
     const DATASET_NAME: &str = "catalog_api_dataset";
 
-    let mut harness = viewer_test_utils::viewer_harness(&Default::default());
+    let (mut harness, catalog_subscribers) =
+        viewer_test_utils::viewer_harness_and_catalog_subscribers(&Default::default());
     harness.set_selection_panel_opened(false);
     harness.set_time_panel_opened(false);
 
@@ -194,6 +195,12 @@ async fn internal_catalog_revealed_by_catalog_api() {
         .client()
         .await
         .expect("failed to connect to internal catalog");
+
+    // The viewer subscribes in the background, and the catalog does not replay events.
+    viewer_test_utils::step_until("viewer subscribed to events", &mut harness, |_harness| {
+        0 < catalog_subscribers.count()
+    });
+
     client
         .create_dataset_entry(
             EntryName::new(DATASET_NAME).expect("valid entry name"),
