@@ -20,6 +20,7 @@ all-features = true
 
 [features]
 default = []
+## Make the `data` module public and serializable, so that tests can snapshot the panel's contents.
 testing = ["dep:serde", "re_viewer_context/testing"]
 
 [dependencies]
@@ -37,6 +38,7 @@ re_uri.workspace = true
 re_viewer_context.workspace = true
 
 ahash.workspace = true
+document-features.workspace = true
 egui.workspace = true
 itertools.workspace = true
 serde = { workspace = true, optional = true }

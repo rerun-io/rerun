@@ -1,4 +1,8 @@
 //! Official gRPC client for the Rerun Data Protocol.
+//!
+//! ## Feature flags
+#![doc = document_features::document_features!()]
+//!
 
 mod analytics_exporter;
 mod api_error;

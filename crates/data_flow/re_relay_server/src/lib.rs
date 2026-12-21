@@ -1,4 +1,8 @@
 //! The Rerun Relay server: buffers log data from SDKs, and relays it to Viewers.
+//!
+//! ## Feature flags
+#![doc = document_features::document_features!()]
+//!
 
 pub mod shutdown;
 

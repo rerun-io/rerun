@@ -5,6 +5,10 @@
 //! This crate holds everything that ties the agent to the Rerun Viewer: the preambles, the
 //! viewer-control toolbox, the harness setup, the embedded skills, feedback, and
 //! analytics. Chat UI that any egui app could use goes in [`re_agent_ui`] instead.
+//!
+//! ## Feature flags
+#![doc = document_features::document_features!()]
+//!
 
 use std::collections::{BTreeSet, VecDeque};
 use std::path::Path;

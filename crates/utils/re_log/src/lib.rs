@@ -16,6 +16,10 @@
 //!
 //! In the viewer these logs, if >= info, become notifications. See
 //! `re_ui::notifications` for more information.
+//!
+//! ## Feature flags
+#![doc = document_features::document_features!()]
+//!
 
 #[cfg(feature = "setup")]
 mod channel_logger;

@@ -1,4 +1,8 @@
 //! Calculate the heap-allocated size of values at runtime.
+//!
+//! ## Feature flags
+#![doc = document_features::document_features!()]
+//!
 
 mod arrow_sizes;
 mod bookkeeping_btreemap;

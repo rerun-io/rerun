@@ -70,6 +70,10 @@
 //! It often happens that one protocol makes use of some types while others don't (e.g. the
 //! top-level `LogMsg` object is never used in RRD streams, but is used in SDK comms), but for all
 //! the types they do share, the encoding will be the exact same.
+//!
+//! ## Feature flags
+#![doc = document_features::document_features!()]
+//!
 
 pub mod rrd;
 

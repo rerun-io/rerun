@@ -37,6 +37,7 @@ re_tracing.workspace = true
 
 async-trait.workspace = true
 bytes.workspace = true
+document-features.workspace = true
 reqwest.workspace = true
 thiserror.workspace = true
 tracing.workspace = true

@@ -1,4 +1,8 @@
 //! Video decoding library.
+//!
+//! ## Feature flags
+#![doc = document_features::document_features!()]
+//!
 
 mod av1;
 mod decode;

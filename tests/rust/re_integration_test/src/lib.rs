@@ -1,4 +1,8 @@
 //! Integration tests for rerun and the in memory server.
+//!
+//! ## Feature flags
+#![doc = document_features::document_features!()]
+//!
 
 #![expect(clippy::print_stdout, clippy::print_stderr)] // This is only a test
 

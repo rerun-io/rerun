@@ -43,6 +43,10 @@
 //!
 //! * Metrics are uploaded (as opposed to scrapped!) using the OTLP protocol, on a fixed interval
 //!   defined by the `OTEL_METRIC_EXPORT_INTERVAL` environment variable.
+//!
+//! # Feature flags
+#![doc = document_features::document_features!()]
+//!
 
 mod args;
 mod grpc;

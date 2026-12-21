@@ -1,6 +1,10 @@
 //! Rerun Viewer context
 //!
 //! This crate contains data structures that are shared with most modules of the viewer.
+//!
+//! ## Feature flags
+#![doc = document_features::document_features!()]
+//!
 
 // Increased recursion is needed for VideoAssetCache.
 // We could also add Send bounds like this to help limit recursion:

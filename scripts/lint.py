@@ -1100,6 +1100,66 @@ def lint_crate_description(cargo_file_content: str) -> str | None:
     return None
 
 
+def lint_cargo_feature_docs(cargo_file_content: str) -> list[tuple[int, str]]:
+    """
+    Checks that each Cargo feature has a `## doc comment` directly above it.
+
+    This is the syntax of the `document-features` crate.
+    Regular `#` comments may sit between the docs and the feature.
+    `default` is exempt: its value says all there is to say.
+
+    Returns the 0-based line number and message of each error.
+    """
+
+    errors = []
+    is_in_features = False
+    has_docs = False
+    for line_nr, line in enumerate(cargo_file_content.splitlines()):
+        if line.startswith("##"):
+            has_docs = True
+        elif not line.startswith("#"):
+            if line.startswith("["):
+                is_in_features = line.strip() == "[features]"
+            elif is_in_features and (feature := re.match(r"([\w-]+)\s*=", line)):
+                name = feature.group(1)
+                if name != "default" and not has_docs:
+                    error = (
+                        f"Feature `{name}` has no docs. "
+                        "Add a `## doc comment` above it that says what it enables, and when to turn it on."
+                    )
+                    errors.append((line_nr, error))
+            has_docs = False
+    return errors
+
+
+def lint_document_features(cargo_file_content: str, crate_roots: list[str]) -> str | None:
+    """
+    Checks that a crate with Cargo features lists them in its crate docs, using the `document-features` crate.
+
+    `crate_roots` is the contents of each of the root source files of the crate (`lib.rs`, `main.rs`, …).
+    """
+
+    manifest = tomllib.loads(cargo_file_content)
+    if all(name == "default" for name in manifest.get("features", {})):
+        return None
+    elif "document-features" not in manifest.get("dependencies", {}):
+        return "This crate has features: add `document-features` to its [dependencies], to list them in the crate docs"
+    elif any("document_features::document_features!()" in root for root in crate_roots):
+        return None
+    else:
+        return (
+            "This crate has features: add `#![doc = document_features::document_features!()]` "
+            "to its crate docs, below a `//! ## Feature flags` heading"
+        )
+
+
+def crate_root_paths(cargo_file_path: str) -> list[Path]:
+    """The root source files of the crate with the given manifest: its `lib.rs`, `main.rs` and `src/bin/*.rs`."""
+
+    src = Path(cargo_file_path).parent / "src"
+    return [path for path in [src / "lib.rs", src / "main.rs"] if path.exists()] + sorted(src.glob("bin/*.rs"))
+
+
 def test_lint_cargo() -> None:
     assert lint_crate_description('[package]\nname = "x"\ndescription = "Does x."\n') is None
     assert lint_crate_description('[package]\nname = "x"\ndescription.workspace = true\n') is None
@@ -1108,6 +1168,44 @@ def test_lint_cargo() -> None:
     assert lint_crate_description('[package]\nname = "x"\n\n[lib]\ndescription = "Does x."\n') is not None
     assert lint_crate_description('[package]\nname = "x"\ndescription = "Errors for Rerun DB."\n') is None
     assert lint_crate_description('[package]\nname = "x"\ndescription = "Errors for the dataplatform."\n') is not None
+
+    def undocumented_features(content: str) -> list[int]:
+        return [line_nr for line_nr, _ in lint_cargo_feature_docs(content)]
+
+    documented = """
+[features]
+default = ["a"]
+
+## Enables a.
+a = []
+
+## Enables b.
+##
+## More about b.
+b = [
+  "dep:b",
+]
+
+[dependencies]
+c = "1.0"
+"""
+    assert undocumented_features(documented) == []
+
+    assert undocumented_features("[features]\na = []\n") == [1]
+    assert undocumented_features("[features]\n# Not a doc comment.\na = []\n") == [2]
+    assert undocumented_features("[features]\n## Enables a.\n\na = []\n") == [3], "docs must be directly above"
+    assert undocumented_features("[features]\n## Enables a.\na = []\nb-c = []\n") == [3]
+    assert undocumented_features("[features]\n## Enables a.\n# TODO(#1): remove.\na = []\n") == []
+
+    features = "[features]\n## Enables a.\na = []\n"
+    dependency = '[dependencies]\ndocument-features = "0.2"\n'
+    crate_docs = "//! ## Feature flags\n#![doc = document_features::document_features!()]\n"
+    assert lint_document_features(features + dependency, [crate_docs]) is None
+    assert lint_document_features(features + dependency, ["", crate_docs]) is None
+    assert lint_document_features("[features]\ndefault = []\n", []) is None, "nothing to document"
+    assert lint_document_features(features, [crate_docs]) is not None
+    assert lint_document_features(features + dependency, []) is not None
+    assert lint_document_features(features + dependency, ["//! No feature flags here.\n"]) is not None
 
 
 # -----------------------------------------------------------------------------
@@ -1716,6 +1814,18 @@ def lint_file(filepath: str, args: Any, content: str | None = None) -> int:
         if error is None and not is_workspace and "/crates/" in filepath:
             error = lint_crate_description(source.content)
 
+        if error is not None:
+            print(source.error(error))
+            num_errors += 1
+
+    if filepath.endswith("Cargo.toml"):
+        for line_nr, error in lint_cargo_feature_docs(source.content):
+            if not source.should_ignore(line_nr):
+                print(source.error(error, line_nr=line_nr))
+                num_errors += 1
+
+        crate_roots = [path.read_text(encoding="utf8") for path in crate_root_paths(filepath)]
+        error = lint_document_features(source.content, crate_roots)
         if error is not None:
             print(source.error(error))
             num_errors += 1

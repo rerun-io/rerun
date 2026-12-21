@@ -31,6 +31,7 @@ re_format.workspace = true
 re_log.workspace = true
 
 crossbeam.workspace = true
+document-features.workspace = true
 parking_lot.workspace = true
 
 # native dependencies:

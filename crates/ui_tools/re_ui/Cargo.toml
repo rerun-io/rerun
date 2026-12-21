@@ -51,6 +51,7 @@ re_tracing.workspace = true
 ahash.workspace = true
 anyhow.workspace = true
 crossbeam.workspace = true
+document-features.workspace = true
 eframe = { workspace = true, default-features = false, features = ["wgpu"] }
 egui_extras.workspace = true
 egui_markdown.workspace = true

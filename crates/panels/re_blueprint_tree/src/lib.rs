@@ -1,4 +1,8 @@
 //! This crate implements the UI for the blueprint tree in the left panel.
+//!
+//! ## Feature flags
+#![doc = document_features::document_features!()]
+//!
 
 mod blueprint_tree;
 

@@ -6,6 +6,10 @@
 //! This crate is a generic chat UI that any egui app could use, and must not know about the
 //! Rerun Viewer: what ties the agent to the viewer goes in `re_agent_panel`.
 //! `scripts/check_crate_layers.py` enforces this.
+//!
+//! ## Feature flags
+#![doc = document_features::document_features!()]
+//!
 
 mod ui;
 

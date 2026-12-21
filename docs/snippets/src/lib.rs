@@ -1,4 +1,8 @@
 //! Snippets that we show in documentation.
+//!
+//! ## Feature flags
+#![doc = document_features::document_features!()]
+//!
 
 #![expect(clippy::print_stdout, clippy::print_stderr)] // Snippets print what they do
 #![expect(

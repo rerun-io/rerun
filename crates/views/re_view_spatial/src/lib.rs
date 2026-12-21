@@ -1,6 +1,10 @@
 //! Rerun Spatial Views
 //!
 //! Views that show entities in a 2D or 3D spatial relationship.
+//!
+//! ## Feature flags
+#![doc = document_features::document_features!()]
+//!
 
 mod background;
 mod caches;

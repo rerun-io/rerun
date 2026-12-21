@@ -61,6 +61,7 @@ ahash.workspace = true
 async-trait.workspace = true
 arrow.workspace = true
 bitflags.workspace = true
+document-features.workspace = true
 futures.workspace = true
 http.workspace = true
 http-body.workspace = true

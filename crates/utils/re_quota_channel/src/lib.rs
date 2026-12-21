@@ -1,4 +1,8 @@
 //! A mpsc channel that applies backpressure based on byte size.
+//!
+//! ## Feature flags
+#![doc = document_features::document_features!()]
+//!
 
 /// Same as [`BLOCKED_WARNING_THRESHOLD`] but as a raw `u64` for use in format strings.
 #[cfg(not(target_arch = "wasm32"))]

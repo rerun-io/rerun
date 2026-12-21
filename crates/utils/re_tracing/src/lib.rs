@@ -1,4 +1,8 @@
 //! Helpers for tracing/spans/flamegraphs and such.
+//!
+//! ## Feature flags
+#![doc = document_features::document_features!()]
+//!
 
 #[cfg(not(target_arch = "wasm32"))]
 mod profile_capture;

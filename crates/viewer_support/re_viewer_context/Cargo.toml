@@ -17,6 +17,7 @@ workspace = true
 
 [features]
 default = []
+## Derive `serde` traits on types that tests snapshot, such as `ContentsName`.
 testing = []
 
 [dependencies]
@@ -67,6 +68,7 @@ camino.workspace = true
 crossbeam.workspace = true
 datafusion.workspace = true
 directories.workspace = true
+document-features.workspace = true
 egui_tiles.workspace = true
 egui-wgpu.workspace = true
 egui.workspace = true

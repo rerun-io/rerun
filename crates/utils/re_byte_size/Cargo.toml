@@ -20,12 +20,25 @@ all-features = true
 
 
 [features]
+## Implement `SizeBytes` for `ecolor` types.
 ecolor = ["dep:ecolor"]
+
+## Implement `SizeBytes` for `egui` types.
 egui = ["dep:egui", "ecolor", "emath"]
+
+## Implement `SizeBytes` for `egui_plot` types.
 egui_plot = ["dep:egui_plot"]
+
+## Implement `SizeBytes` for `emath` types.
 emath = ["dep:emath"]
+
+## Implement `SizeBytes` for `glam` types.
 glam = ["dep:glam"]
+
+## Implement `SizeBytes` for `re_math` types.
 re_math = ["dep:re_math"]
+
+## Implement `SizeBytes` for `url` types.
 url = ["dep:url"]
 
 
@@ -34,6 +47,7 @@ re_byte_size_derive = { workspace = true }
 re_math = { workspace = true, optional = true }
 
 arrow.workspace = true
+document-features.workspace = true
 half.workspace = true
 parking_lot.workspace = true
 smallvec.workspace = true

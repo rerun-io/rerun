@@ -42,6 +42,7 @@ anyhow.workspace = true
 camino.workspace = true
 crossbeam.workspace = true
 colored.workspace = true
+document-features.workspace = true
 indent.workspace = true
 itertools.workspace = true
 prettyplease.workspace = true

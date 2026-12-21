@@ -20,6 +20,10 @@
 //!
 //! The server is exposed two ways — the standalone `rerun-mcp` binary and the
 //! `rerun mcp` CLI subcommand.
+//!
+//! ## Feature flags
+#![doc = document_features::document_features!()]
+//!
 
 mod catalog;
 mod egui;

@@ -75,6 +75,7 @@ perf_telemetry = ["dep:re_perf_telemetry", "re_redap_client/perf_telemetry"]
 ## This only works on native.
 perf_telemetry_tracy = ["perf_telemetry", "re_perf_telemetry/tracy"]
 
+## Export `viewer_test_utils` and the test hooks of `App`, and panic on glyphs that no font can render.
 testing = ["dep:tokio", "re_ui/testing", "re_analytics/testing"]
 
 
@@ -169,6 +170,7 @@ bytemuck.workspace = true
 bytes.workspace = true
 camino.workspace = true
 crossbeam.workspace = true
+document-features.workspace = true
 eframe = { workspace = true, default-features = false, features = [
   "persistence",
   "system_fonts",

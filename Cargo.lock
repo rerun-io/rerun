@@ -9331,6 +9331,7 @@ dependencies = [
  "base64 0.23.1",
  "cfg_aliases",
  "crossbeam",
+ "document-features",
  "futures",
  "http",
  "jiff",
@@ -9359,6 +9360,7 @@ version = "0.48.0-alpha.1+dev"
 dependencies = [
  "cfg_aliases",
  "crossbeam",
+ "document-features",
  "egui",
  "futures",
  "insta",
@@ -9415,6 +9417,7 @@ dependencies = [
  "base64 0.23.1",
  "cfg_aliases",
  "clap",
+ "document-features",
  "eframe",
  "egui",
  "egui_inspection",
@@ -9443,6 +9446,7 @@ version = "0.48.0-alpha.1+dev"
 dependencies = [
  "crossbeam",
  "directories",
+ "document-features",
  "jiff",
  "re_build_info",
  "re_error",
@@ -9508,6 +9512,7 @@ dependencies = [
  "arrow",
  "comfy-table",
  "datafusion",
+ "document-features",
  "half",
  "insta",
  "itertools 0.15.0",
@@ -9543,6 +9548,7 @@ dependencies = [
 name = "re_audio"
 version = "0.48.0-alpha.1+dev"
 dependencies = [
+ "document-features",
  "emath",
  "libloading 0.8.9",
  "objc2-audio-toolbox",
@@ -9570,6 +9576,7 @@ dependencies = [
  "aws-lc-rs",
  "base64 0.23.1",
  "directories",
+ "document-features",
  "getrandom 0.2.17",
  "getrandom 0.3.4",
  "hmac",
@@ -9619,6 +9626,7 @@ dependencies = [
 name = "re_blueprint_tree"
 version = "0.48.0-alpha.1+dev"
 dependencies = [
+ "document-features",
  "egui",
  "egui_kittest",
  "egui_tiles",
@@ -9673,6 +9681,7 @@ name = "re_byte_size"
 version = "0.48.0-alpha.1+dev"
 dependencies = [
  "arrow",
+ "document-features",
  "ecolor",
  "egui",
  "egui_plot",
@@ -10284,6 +10293,7 @@ dependencies = [
  "clap",
  "datafusion",
  "directories",
+ "document-features",
  "futures",
  "getrandom 0.3.4",
  "hmac",
@@ -10373,6 +10383,7 @@ version = "0.48.0-alpha.1+dev"
 dependencies = [
  "async-trait",
  "bytes",
+ "document-features",
  "futures",
  "http",
  "re_async",
@@ -10614,6 +10625,7 @@ dependencies = [
  "criterion",
  "datafusion",
  "directories",
+ "document-features",
  "egui",
  "egui_inspection",
  "egui_kittest",
@@ -10741,6 +10753,7 @@ name = "re_log"
 version = "0.48.0-alpha.1+dev"
 dependencies = [
  "crossbeam",
+ "document-features",
  "log",
  "parking_lot",
  "re_error",
@@ -10783,6 +10796,7 @@ dependencies = [
  "bytes",
  "criterion",
  "crossbeam",
+ "document-features",
  "futures",
  "insta",
  "itertools 0.15.0",
@@ -11047,6 +11061,7 @@ dependencies = [
  "axum",
  "base64 0.23.1",
  "clap",
+ "document-features",
  "http",
  "memory-stats",
  "opentelemetry",
@@ -11095,6 +11110,7 @@ name = "re_protos"
 version = "0.48.0-alpha.1+dev"
 dependencies = [
  "arrow",
+ "document-features",
  "http",
  "insta",
  "itertools 0.15.0",
@@ -11154,6 +11170,7 @@ dependencies = [
  "arrow",
  "bytemuck",
  "criterion",
+ "document-features",
  "indent",
  "itertools 0.15.0",
  "mimalloc",
@@ -11184,6 +11201,7 @@ name = "re_quota_channel"
 version = "0.48.0-alpha.1+dev"
 dependencies = [
  "crossbeam",
+ "document-features",
  "parking_lot",
  "pollster 1.0.1",
  "re_byte_size",
@@ -11221,6 +11239,7 @@ name = "re_recording_panel"
 version = "0.48.0-alpha.1+dev"
 dependencies = [
  "ahash",
+ "document-features",
  "egui",
  "egui_kittest",
  "insta",
@@ -11303,6 +11322,7 @@ dependencies = [
  "arrow",
  "async-trait",
  "bitflags 2.13.1",
+ "document-features",
  "futures",
  "http",
  "http-body",
@@ -11432,6 +11452,7 @@ dependencies = [
  "anyhow",
  "async-stream",
  "axum",
+ "document-features",
  "futures",
  "itertools 0.15.0",
  "parking_lot",
@@ -11564,6 +11585,7 @@ name = "re_rerun_mcp"
 version = "0.48.0-alpha.1+dev"
 dependencies = [
  "base64 0.23.1",
+ "document-features",
  "egui_inspection",
  "egui_inspection_tools",
  "futures",
@@ -11924,6 +11946,7 @@ dependencies = [
  "ahash",
  "anyhow",
  "criterion",
+ "document-features",
  "egui",
  "insta",
  "itertools 0.15.0",
@@ -11981,6 +12004,7 @@ dependencies = [
 name = "re_tracing"
 version = "0.48.0-alpha.1+dev"
 dependencies = [
+ "document-features",
  "parking_lot",
  "puffin",
  "puffin_http",
@@ -12023,6 +12047,7 @@ dependencies = [
  "camino",
  "colored",
  "crossbeam",
+ "document-features",
  "indent",
  "insta",
  "itertools 0.15.0",
@@ -12103,6 +12128,7 @@ dependencies = [
  "ahash",
  "anyhow",
  "crossbeam",
+ "document-features",
  "eframe",
  "egui",
  "egui_extras",
@@ -12172,6 +12198,7 @@ dependencies = [
  "cfg_aliases",
  "criterion",
  "cros-codecs",
+ "document-features",
  "econtext",
  "ffmpeg-sidecar",
  "getrandom 0.3.4",
@@ -12422,6 +12449,7 @@ dependencies = [
  "arrow",
  "bitflags 2.13.1",
  "bytemuck",
+ "document-features",
  "egui",
  "glam",
  "half",
@@ -12662,6 +12690,7 @@ dependencies = [
  "camino",
  "cfg_aliases",
  "crossbeam",
+ "document-features",
  "eframe",
  "egui",
  "egui-wgpu",
@@ -12797,6 +12826,7 @@ dependencies = [
  "crossbeam",
  "datafusion",
  "directories",
+ "document-features",
  "egui",
  "egui-wgpu",
  "egui_kittest",
@@ -12891,6 +12921,7 @@ name = "re_viewport"
 version = "0.48.0-alpha.1+dev"
 dependencies = [
  "ahash",
+ "document-features",
  "egui",
  "egui_tiles",
  "rayon",
@@ -14732,6 +14763,7 @@ name = "snippets"
 version = "0.48.0-alpha.1+dev"
 dependencies = [
  "crossbeam",
+ "document-features",
  "half",
  "itertools 0.15.0",
  "ndarray",

@@ -26,6 +26,10 @@
 //! The model-API backend has none of that: no skills or configuration of the user's, only the
 //! model, [`SessionContext::model_api_preamble`] as its system prompt, and the tools of the host's
 //! [`re_agent_tools::AgentToolbox`].
+//!
+//! # Feature flags
+#![doc = document_features::document_features!()]
+//!
 
 mod agent_harness;
 mod backend;

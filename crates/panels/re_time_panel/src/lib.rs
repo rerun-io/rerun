@@ -2,6 +2,10 @@
 //!
 //! This crate provides a panel that shows all entities in the store and allows control of time and
 //! timelines, as well as all necessary ui elements that make it up.
+//!
+//! ## Feature flags
+#![doc = document_features::document_features!()]
+//!
 
 mod data_density_graph;
 mod recursive_chunks_per_timeline_subscriber;

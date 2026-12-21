@@ -25,6 +25,7 @@ web_viewer = ["rerun/web_viewer"]
 rerun = { path = "../../crates/top/rerun" }
 
 crossbeam.workspace = true
+document-features.workspace = true
 half.workspace = true
 itertools.workspace = true
 ndarray.workspace = true

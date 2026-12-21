@@ -22,8 +22,10 @@ version.workspace = true
 workspace = true
 
 [features]
+## The `cli` module: log in and out from a terminal, with a progress bar, and by opening the browser.
 cli = ["dep:indicatif", "dep:re_error", "dep:webbrowser", "oauth"]
 
+## Log in to Rerun DB with OAuth, and store and refresh the resulting credentials.
 oauth = [
   "dep:aws-lc-rs",
   "dep:directories",
@@ -51,6 +53,7 @@ re_int.workspace = true
 
 async-trait.workspace = true
 base64.workspace = true
+document-features.workspace = true
 http.workspace = true
 jiff = { workspace = true, features = ["serde"] }
 hmac.workspace = true
@@ -67,7 +70,7 @@ tonic.workspace = true
 tower.workspace = true
 url.workspace = true
 
-## Optional dependencies
+# Optional dependencies
 re_error = { workspace = true, optional = true }
 re_http = { workspace = true, optional = true }
 

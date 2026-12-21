@@ -7,6 +7,10 @@
 //! giving you an opportunity to opt-out first if you wish.
 //!
 //! All the data we collect can be found in [`event`].
+//!
+//! ## Feature flags
+#![doc = document_features::document_features!()]
+//!
 
 // We never use any log levels other than `trace` and `debug` because analytics is not important
 // enough to require the attention of our users.

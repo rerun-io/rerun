@@ -20,6 +20,7 @@ all-features = true
 
 
 [features]
+## Test helpers, e.g. for formatting record batches in a snapshot-friendly way.
 test = ["dep:datafusion"]
 
 [dependencies]
@@ -30,6 +31,7 @@ re_tuid.workspace = true
 
 anyhow.workspace = true
 arrow.workspace = true
+document-features.workspace = true
 half.workspace = true
 itertools.workspace = true
 serde_json.workspace = true

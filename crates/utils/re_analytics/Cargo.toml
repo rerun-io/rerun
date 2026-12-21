@@ -21,7 +21,7 @@ all-features = true
 [features]
 default = []
 
-# During testing, analytics are disabled.
+## For the tests of downstream crates: never send events, and never read or write the shared analytics config.
 testing = []
 
 [dependencies]
@@ -34,6 +34,7 @@ re_quota_channel.workspace = true
 
 # External dependencies:
 crossbeam.workspace = true
+document-features.workspace = true
 serde = { workspace = true, features = ["derive"] }
 serde_json.workspace = true
 sha2.workspace = true

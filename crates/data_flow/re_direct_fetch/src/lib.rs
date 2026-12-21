@@ -4,6 +4,10 @@
 //! The building blocks plan merged ranges, send and retry range requests, and decode chunks.
 //! They do no accounting, authentication or global concurrency limiting of their own.
 //! [`HttpRangeReader`] reads single spans of an object, such as its footer.
+//!
+//! ## Feature flags
+#![doc = document_features::document_features!()]
+//!
 
 mod decode;
 mod error;

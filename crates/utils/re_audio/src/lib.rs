@@ -5,6 +5,10 @@
 //! With the `output` feature, [`AudioPlayer`] mixes any number of such buffers and plays them
 //! through the system's default output device, keeping each stream aligned with a caller-driven
 //! playhead. On Linux the ALSA library is loaded at runtime, so it is not a hard dependency.
+//!
+//! ## Feature flags
+#![doc = document_features::document_features!()]
+//!
 
 mod buffer;
 mod downmix;

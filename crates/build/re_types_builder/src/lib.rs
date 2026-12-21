@@ -93,6 +93,10 @@
 //!
 //! When in doubt, check out the `rerun.testing.archetypes.AffixFuzzer` IDL definitions, generated code and
 //! test suites for definitive answers.
+//!
+//! ## Feature flags
+#![doc = document_features::document_features!()]
+//!
 
 // TODO(#2365): support for external IDL definitions
 

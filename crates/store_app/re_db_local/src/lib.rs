@@ -2,6 +2,10 @@
 #![recursion_limit = "512"] // `#[instrument]` on lance futures nests deeply (matches redap_manifest_registry / redap_tables)
 
 //! An ephemeral Rerun DB Local.
+//!
+//! ## Feature flags
+#![doc = document_features::document_features!()]
+//!
 
 #[cfg(not(target_arch = "wasm32"))]
 mod entrypoint;

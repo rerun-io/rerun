@@ -72,6 +72,7 @@ anyhow.workspace = true
 axum.workspace = true
 base64.workspace = true
 clap = { workspace = true, features = ["derive", "env"] }
+document-features.workspace = true
 http.workspace = true
 opentelemetry = { workspace = true, features = ["metrics"] }
 opentelemetry-appender-tracing.workspace = true

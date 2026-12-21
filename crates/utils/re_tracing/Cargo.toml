@@ -33,6 +33,9 @@ default = []
 server = ["dep:puffin_http", "dep:re_log", "dep:rfd", "dep:wayland-sys"]
 
 
+[dependencies]
+document-features.workspace = true
+
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 parking_lot.workspace = true
 puffin.workspace = true

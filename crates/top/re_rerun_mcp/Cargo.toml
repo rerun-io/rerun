@@ -24,7 +24,7 @@ version.workspace = true
 workspace = true
 
 [features]
-# Serve a fake viewer, for tests of this server and of the agents that use it.
+## Serve a fake viewer, for tests of this server and of the agents that use it.
 testing = ["tonic/router"]
 
 [[test]]
@@ -53,6 +53,7 @@ re_uri.workspace = true
 re_viewer_control_tools.workspace = true
 
 base64.workspace = true
+document-features.workspace = true
 futures.workspace = true
 http.workspace = true
 image.workspace = true

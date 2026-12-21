@@ -37,6 +37,7 @@ re_viewer_context.workspace = true
 re_viewport_blueprint.workspace = true
 
 ahash.workspace = true
+document-features.workspace = true
 egui_tiles.workspace = true
 egui.workspace = true
 rayon.workspace = true

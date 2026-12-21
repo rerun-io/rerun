@@ -35,6 +35,7 @@ re_viewer = { workspace = true, features = ["analytics", "map_view", "testing"] 
 re_viewer_context.workspace = true
 re_viewport_blueprint.workspace = true
 
+document-features.workspace = true
 egui_inspection.workspace = true
 egui_kittest.workspace = true
 egui_tiles.workspace = true

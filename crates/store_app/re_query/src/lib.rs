@@ -1,6 +1,10 @@
 #![allow(clippy::iter_over_hash_type)]
 
 //! Caching datastructures for `re_query`.
+//!
+//! ## Feature flags
+#![doc = document_features::document_features!()]
+//!
 
 mod cache;
 mod cache_stats;

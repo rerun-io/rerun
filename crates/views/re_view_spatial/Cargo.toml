@@ -62,6 +62,7 @@ anyhow.workspace = true
 arrow.workspace = true
 bitflags.workspace = true
 bytemuck.workspace = true
+document-features.workspace = true
 egui = { workspace = true, features = ["serde"] }
 glam.workspace = true
 half.workspace = true

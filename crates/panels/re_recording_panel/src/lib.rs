@@ -1,4 +1,8 @@
 //! The UI for the recording panel.
+//!
+//! ## Feature flags
+#![doc = document_features::document_features!()]
+//!
 
 #[cfg(feature = "testing")]
 pub mod data;

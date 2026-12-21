@@ -24,6 +24,10 @@
 //! Collected in [`re_viewer_context::VisualizerTypeReport::PerInstructionReport`].
 //!
 //! See [`re_viewer_context::VisualizerInstructionReport`] for how these break down further.
+//!
+//! # Feature flags
+#![doc = document_features::document_features!()]
+//!
 
 mod app;
 mod app_blueprint;

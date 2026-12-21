@@ -69,6 +69,7 @@ arrow = { workspace = true, features = ["ipc"] }
 async-trait.workspace = true
 bytes.workspace = true
 crossbeam.workspace = true
+document-features.workspace = true
 futures.workspace = true
 itertools.workspace = true
 jiff.workspace = true

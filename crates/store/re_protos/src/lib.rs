@@ -4,6 +4,10 @@
 //! We want clear separation between 'internal' types and gRPC types and don't want
 //! to use gRPC types in the rerun viewer codebase. That's why we implement all the
 //! necessary conversion code (in the form of `From` and `TryFrom` traits) in this crate.
+//!
+//! ## Feature flags
+#![doc = document_features::document_features!()]
+//!
 
 pub mod external {
     pub use {prost, re_span, tonic_types};

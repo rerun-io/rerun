@@ -20,6 +20,7 @@ all-features = true
 
 [features]
 default = []
+## Export `StreamsTreeData` (made serializable) and `TimePanelSource`, so that tests can snapshot the streams tree.
 testing = ["smallvec/serde"]
 
 [dependencies]
@@ -40,6 +41,7 @@ re_viewer_context.workspace = true
 re_viewport_blueprint.workspace = true
 
 ahash.workspace = true
+document-features.workspace = true
 egui.workspace = true
 itertools.workspace = true
 nohash-hasher.workspace = true

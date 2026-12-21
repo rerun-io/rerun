@@ -1,4 +1,8 @@
 //! Rerun GUI theme and helpers, built around [`egui`](https://www.egui.rs/).
+//!
+//! ## Feature flags
+#![doc = document_features::document_features!()]
+//!
 
 pub mod alert;
 mod color_table;

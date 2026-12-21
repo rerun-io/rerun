@@ -16,7 +16,7 @@ version.workspace = true
 [features]
 default = []
 
-# Enable Python integration with `pyo3`.
+## Enable Python integration with `pyo3`.
 py = ["dep:pyo3"]
 
 
@@ -36,6 +36,7 @@ re_tuid.workspace = true
 
 # External
 arrow.workspace = true
+document-features.workspace = true
 http.workspace = true
 itertools.workspace = true
 jiff.workspace = true

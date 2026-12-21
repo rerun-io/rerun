@@ -6,6 +6,10 @@
 //!
 //! **Warning!** This approach should only be seen as a stop-gap until we have
 //! integration of _real_ identity-providers, most likely based on `OpenID` Connect.
+//!
+//! ## Feature flags
+#![doc = document_features::document_features!()]
+//!
 
 #[cfg(not(target_arch = "wasm32"))]
 mod crypto_provider;

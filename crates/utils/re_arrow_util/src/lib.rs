@@ -1,4 +1,8 @@
 //! Helpers for working with arrow
+//!
+//! ## Feature flags
+#![doc = document_features::document_features!()]
+//!
 
 mod arrays;
 mod batches;
