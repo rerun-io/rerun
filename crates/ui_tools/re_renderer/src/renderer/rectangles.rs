@@ -13,7 +13,7 @@
 use itertools::{Itertools as _, izip};
 use smallvec::smallvec;
 
-use super::plane_clustering::cluster_rectangles;
+use super::plane_clustering::{PlanarBucketId, cluster_rectangles, planar_bucket_id};
 use super::{DrawData, DrawError, RenderContext, Renderer};
 use crate::allocator::create_and_fill_uniform_buffer_batch;
 use crate::depth_offset::DepthOffset;
@@ -212,6 +212,28 @@ pub struct TexturedRect {
 }
 
 impl TexturedRect {
+    /// Whether some pixels of the rect may be drawn with transparency.
+    pub fn has_transparency(&self) -> bool {
+        let texture = &self.colormapped_texture;
+        let color_mapper_has_transparency = match &texture.color_mapper {
+            ColorMapper::OffGrayscale | ColorMapper::OffRGB => false,
+            ColorMapper::Function(colormap) => colormap.has_transparency(),
+            ColorMapper::Texture(lookup) => {
+                lookup.alpha_channel_usage() == AlphaChannelUsage::AlphaChannelInUse
+            }
+        };
+        self.options.multiplicative_tint.a() < 1.0
+            || texture.texture.alpha_channel_usage() == AlphaChannelUsage::AlphaChannelInUse
+            || color_mapper_has_transparency
+    }
+
+    /// The plane the rect lies in, if it isn't degenerate.
+    ///
+    /// Overlapping rects in the same plane are drawn in the order of their depth offsets.
+    pub fn plane(&self) -> Option<PlanarBucketId> {
+        planar_bucket_id(self)
+    }
+
     pub(super) fn center(&self) -> glam::Vec3A {
         (self.top_left_corner_position + self.extent_u * 0.5 + self.extent_v * 0.5).into()
     }
@@ -598,18 +620,19 @@ impl RectangleDrawData {
                         layout: rectangle_renderer.bind_group_layout,
                     },
                 ),
-                outline_mask_draw_phase: if rectangle.options.outline_mask.is_some() && !cluster_info.has_coplanar_overlap {
+                outline_mask_draw_phase: if rectangle.options.outline_mask.is_some()
+                    && !cluster_info.has_coplanar_overlap
+                {
                     Some(DrawPhase::OutlineMask)
-                } else if rectangle.options.outline_mask.is_some() && cluster_info.has_coplanar_overlap {
+                } else if rectangle.options.outline_mask.is_some()
+                    && cluster_info.has_coplanar_overlap
+                {
                     // Outlines for rectangles that have coplanar overlaps need special casing against z-fighting.
                     Some(DrawPhase::OutlineMaskNoDepth)
                 } else {
                     None
                 },
-                has_transparency: rectangle.options.multiplicative_tint.a() < 1.0
-                    || rectangle.colormapped_texture.texture.alpha_channel_usage()
-                        == AlphaChannelUsage::AlphaChannelInUse
-                    || matches!(&rectangle.colormapped_texture.color_mapper, ColorMapper::Texture(texture) if texture.alpha_channel_usage() == AlphaChannelUsage::AlphaChannelInUse)
+                has_transparency: rectangle.has_transparency(),
             });
         }
 

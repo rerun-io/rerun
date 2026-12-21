@@ -16,7 +16,7 @@ pub(crate) struct RectangleClusterInfo {
 ///
 /// Distance and normal are quantized for efficiency, with the normal using octahedral encoding.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-struct PlanarBucketId {
+pub struct PlanarBucketId {
     quantized_normal: [i16; 2],
     quantized_distance: i32,
 }
@@ -158,7 +158,7 @@ fn overlapping_clusters(bucket_rectangles: &[BucketedRectangle]) -> Vec<Vec<&Buc
 }
 
 /// Computes the quantized plane bucket for a rectangle.
-fn planar_bucket_id(rectangle: &TexturedRect) -> Option<PlanarBucketId> {
+pub fn planar_bucket_id(rectangle: &TexturedRect) -> Option<PlanarBucketId> {
     let normal = canonical_plane_normal(rectangle.extent_u.cross(rectangle.extent_v))?;
     let distance = normal.dot(rectangle.top_left_corner_position);
 

@@ -5,6 +5,7 @@ use std::collections::HashSet;
 use re_entity_db::InstancePathHash;
 use re_log_types::Instance;
 use re_renderer::PickingLayerProcessor;
+use re_renderer::renderer::PlanarBucketId;
 
 use crate::PickableTexturedRect;
 use crate::eye::Eye;
@@ -36,6 +37,35 @@ pub struct PickingRayHit {
 
     /// Any additional information about the picking hit.
     pub hit_type: PickingHitType,
+
+    /// Whether an opaque textured rect hides this textured rect at the hit position.
+    ///
+    /// Always `false` for other hit types.
+    pub is_covered: bool,
+}
+
+/// A picking ray hit on a textured rect, before checking which rects cover which.
+struct RectHit {
+    hit: PickingRayHit,
+
+    /// Distance from the picking ray's origin to the hit, in units of the ray direction.
+    ray_distance: f32,
+
+    /// The plane the rect lies in, as the renderer determines it.
+    plane: Option<PlanarBucketId>,
+
+    is_opaque: bool,
+}
+
+impl RectHit {
+    /// Whether this rect is drawn in front of `other` at the hit position.
+    fn is_in_front_of(&self, other: &Self) -> bool {
+        if self.plane.is_some() && self.plane == other.plane {
+            self.hit.depth_offset > other.hit.depth_offset
+        } else {
+            self.ray_distance < other.ray_distance
+        }
+    }
 }
 
 #[derive(Clone, PartialEq, re_byte_size::SizeBytes)]
@@ -260,6 +290,7 @@ fn picking_gpu(
             space_position: picked_world_position,
             depth_offset: 1,
             hit_type: PickingHitType::GpuPickingResult,
+            is_covered: false,
         })
     } else {
         // It is possible that some frames we don't get a picking result and the frame after we get several.
@@ -285,7 +316,7 @@ fn picking_textured_rects<'a>(
 ) -> Vec<PickingRayHit> {
     re_tracing::profile_function!();
 
-    let mut hits = Vec::new();
+    let mut rect_hits = Vec::new();
 
     let mut hit_image_rect_entities = HashSet::new();
 
@@ -315,23 +346,37 @@ fn picking_textured_rects<'a>(
             // This happens if the same entity has multiple textured rects.
             let entity_path_hash = image.ent_path.hash();
             if hit_image_rect_entities.insert(entity_path_hash) {
-                hits.push(PickingRayHit {
-                    instance_path_hash: InstancePathHash {
-                        entity_path_hash,
-                        instance: Instance::from_2d_image_coordinate(
-                            [(u * width as f32) as u32, (v * height as f32) as u32],
-                            width as u64,
-                        ),
+                rect_hits.push(RectHit {
+                    hit: PickingRayHit {
+                        instance_path_hash: InstancePathHash {
+                            entity_path_hash,
+                            instance: Instance::from_2d_image_coordinate(
+                                [(u * width as f32) as u32, (v * height as f32) as u32],
+                                width as u64,
+                            ),
+                        },
+                        space_position: intersection_world,
+                        hit_type: PickingHitType::TexturedRect,
+                        depth_offset: rect.options.depth_offset,
+                        is_covered: false,
                     },
-                    space_position: intersection_world,
-                    hit_type: PickingHitType::TexturedRect,
-                    depth_offset: rect.options.depth_offset,
+                    ray_distance: t,
+                    plane: rect.plane(),
+                    is_opaque: !rect.has_transparency(),
                 });
             }
         }
     }
 
-    hits
+    rect_hits
+        .iter()
+        .map(|rect_hit| PickingRayHit {
+            is_covered: rect_hits
+                .iter()
+                .any(|other| other.is_opaque && other.is_in_front_of(rect_hit)),
+            ..rect_hit.hit.clone()
+        })
+        .collect()
 }
 
 pub struct PickableUiRect {
@@ -357,6 +402,7 @@ fn picking_ui_rects(
                 space_position: context.ray_in_world.origin,
                 hit_type: PickingHitType::GuiOverlay,
                 depth_offset: 0,
+                is_covered: false,
             });
         }
     }

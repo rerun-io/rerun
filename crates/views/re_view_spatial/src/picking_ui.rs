@@ -3,8 +3,8 @@ use re_chunk_store::MissingChunkReporter;
 use re_data_ui::{DataUi as _, item_ui};
 use re_log_types::Instance;
 use re_renderer::ViewPickingConfiguration;
-use re_ui::UiExt as _;
 use re_ui::list_item::{PropertyContent, list_item_scope};
+use re_ui::{ContextExt as _, SHOW_EXTRAS_MODIFIER, UiExt as _};
 use re_view::TextureInteractionId;
 use re_viewer_context::{
     DataResultInteractionAddress, IdentifiedViewSystem as _, Item, ItemCollection, ItemContext,
@@ -24,6 +24,17 @@ use crate::{
         iter_spatial_data,
     },
 };
+
+/// Image tooltips beyond this many are left out, unless [`SHOW_EXTRAS_MODIFIER`] is held.
+///
+/// Enough to compare a few stacked layers, e.g. an image with its depth and segmentation images,
+/// while still leaving most of the view visible.
+///
+/// Images covered by an opaque image are left out too, and don't count towards this.
+const MAX_IMAGE_TOOLTIPS: usize = 4;
+
+/// The gap [`egui::Response::on_hover_ui_at_pointer`] uses, so that all tooltips are spaced alike.
+const TOOLTIP_GAP: f32 = 12.0;
 
 pub fn picking(
     ctx: &ViewerContext<'_>,
@@ -81,6 +92,10 @@ pub fn picking(
 
     let mut hovered_image_items = Vec::new();
     let mut hovered_non_image_items = Vec::new();
+
+    let show_all_image_tooltips = ui.ctx().show_extras();
+    let mut num_image_tooltips = 0_usize;
+    let mut num_hidden_image_tooltips = 0_usize;
 
     // Depth at pointer used for projecting rays from a hovered 2D view to corresponding 3D view(s).
     // TODO(#1818): Depth at pointer only works for depth images so far.
@@ -149,6 +164,13 @@ pub fn picking(
 
             response = response.on_hover_cursor(egui::CursorIcon::Crosshair);
             view_ctx.show_view_tooltip(|| {
+                if !show_all_image_tooltips
+                    && (hit.is_covered || num_image_tooltips >= MAX_IMAGE_TOOLTIPS)
+                {
+                    num_hidden_image_tooltips += 1;
+                    return;
+                }
+                num_image_tooltips += 1;
                 response.clone().on_hover_ui_at_pointer(|ui| {
                     ui.set_max_width(320.0);
                     ui.vertical(|ui| {
@@ -200,6 +222,29 @@ pub fn picking(
         } else {
             hovered_non_image_items.push(item);
         }
+    }
+
+    if num_hidden_image_tooltips > 0 {
+        // Show the "more tooltips" popup above the other tooltips, which egui anchors it to.
+        let mut tooltip = egui::Tooltip::for_enabled(&response)
+            .at_pointer()
+            .gap(TOOLTIP_GAP);
+        tooltip.popup = tooltip
+            .popup
+            .align(egui::RectAlign::TOP_START)
+            .align_alternatives(&[
+                egui::RectAlign::TOP_END,
+                egui::RectAlign::BOTTOM_START,
+                egui::RectAlign::BOTTOM_END,
+            ]);
+        tooltip.show(|ui| {
+            ui.label(re_format::format_plural_s(
+                num_hidden_image_tooltips,
+                "more tooltip",
+            ));
+            let modifier = re_ui::ShortcutText::modifiers(ui.ctx().os(), SHOW_EXTRAS_MODIFIER);
+            ui.weak(format!("Hold {modifier} to show all"));
+        });
     }
 
     let hovered_items: Vec<Item> = {

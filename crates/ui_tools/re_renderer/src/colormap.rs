@@ -53,6 +53,23 @@ impl Colormap {
         Self::RvizCostmap,
         Self::Costmap,
     ];
+
+    /// Whether some input values map to colors that are not fully opaque.
+    pub fn has_transparency(self) -> bool {
+        match self {
+            Self::Grayscale
+            | Self::Inferno
+            | Self::Magma
+            | Self::Plasma
+            | Self::Turbo
+            | Self::Viridis
+            | Self::CyanToYellow
+            | Self::Spectral
+            | Self::Twilight
+            | Self::RvizMap => false,
+            Self::RvizCostmap | Self::Costmap => true,
+        }
+    }
 }
 
 impl std::fmt::Display for Colormap {
@@ -414,4 +431,22 @@ pub fn colormap_twilight_srgba(t: f32) -> [u8; 4] {
     let c = c * 255.0;
 
     [c.x as u8, c.y as u8, c.z as u8, 255]
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Colormap, colormap_srgba};
+
+    #[test]
+    fn has_transparency_matches_colormap_alpha() {
+        for colormap in Colormap::ALL {
+            let has_transparent_color =
+                (0..=255).any(|value| colormap_srgba(colormap, value as f32 / 255.0)[3] < 255);
+            assert_eq!(
+                colormap.has_transparency(),
+                has_transparent_color,
+                "{colormap:?}"
+            );
+        }
+    }
 }
