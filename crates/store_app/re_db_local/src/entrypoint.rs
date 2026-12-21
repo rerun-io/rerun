@@ -199,6 +199,7 @@ impl Args {
 
             builder.build_with_write_access()?
         };
+        let handler = handler.with_catalog_growth_reports();
         let watch_events_subscribers = handler.watch_events_subscribers();
         let rerun_cloud_server =
             re_protos::cloud::v1alpha1::rerun_cloud_service_server::RerunCloudServiceServer::new(
@@ -224,6 +225,11 @@ impl Args {
             re_async::AsyncRuntimeHandle::from_current_tokio_runtime_or_wasmbindgen()?;
 
         let server_handle = server.start(&async_runtime).await?;
+
+        re_analytics::record(|| re_analytics::event::DbLocalStarted {
+            listens_beyond_localhost: !host.is_loopback(),
+        });
+
         Ok(server_handle.with_watch_events_subscribers(watch_events_subscribers))
     }
 

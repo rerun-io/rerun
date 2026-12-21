@@ -3,7 +3,6 @@ use std::collections::HashSet;
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use arrow::array::BooleanArray;
 use arrow::record_batch::RecordBatch;
 use datafusion::prelude::SessionContext;
 use futures::StreamExt as _;
@@ -16,8 +15,8 @@ use re_log_encoding::ToTransport as _;
 use re_log_types::{EntryId, StoreKind, TimelineName};
 use re_protos::cloud::v1alpha1::ext::{
     AssetMode, ChunkCandidatesDataframe, ChunkIndexingPolicy, QueryTasksDataframe,
-    RegisterWithDatasetDataframe, ScanDatasetManifestDataframe, ScanSegmentTableDataframe,
-    asset_applies_to_segment, read_asset_mode, read_asset_segments,
+    RegisterWithDatasetDataframe, ScanDatasetManifestDataframe, asset_applies_to_segment,
+    read_asset_mode, read_asset_segments,
 };
 #[cfg(not(target_arch = "wasm32"))]
 use re_protos::cloud::v1alpha1::ext::{CreateTableEntryResponse, ProviderDetails};
@@ -27,11 +26,10 @@ use re_protos::cloud::v1alpha1::{
     EntryCreatedEvent, EntryDeletedEvent, EntryDetails, EntryKind, EventKind, FetchChunksRequest,
     GetDatasetManifestSchemaRequest, GetDatasetManifestSchemaResponse, GetDatasetSchemaResponse,
     GetRrdManifestResponse, GetSchemasRequest, GetSchemasResponse, GetSegmentTableSchemaResponse,
-    LayerNameFilter, QueryDatasetResponse, QueryTasksOnCompletionRequest,
-    QueryTasksOnCompletionResponse, QueryTasksRequest, QueryTasksResponse, RegisterTableRequest,
-    RegisterTableResponse, ScanDatasetManifestRequest, ScanDatasetManifestResponse,
-    ScanSegmentTableResponse, ScanTableResponse, SegmentIdFilter, WatchEventsResponse,
-    layer_name_filter, segment_id_filter, watch_events_response,
+    QueryDatasetResponse, QueryTasksOnCompletionRequest, QueryTasksOnCompletionResponse,
+    QueryTasksRequest, QueryTasksResponse, RegisterTableRequest, RegisterTableResponse,
+    ScanDatasetManifestRequest, ScanDatasetManifestResponse, ScanSegmentTableResponse,
+    ScanTableResponse, WatchEventsResponse, watch_events_response,
 };
 #[cfg(not(target_arch = "wasm32"))]
 use re_protos::common::v1alpha1::ext::IfDuplicateBehavior;
@@ -54,9 +52,13 @@ use re_tuid::Tuid;
 use re_types_core::LayerName;
 
 mod chunk_selection;
+mod filters;
 use self::chunk_selection::{EntityScope, LayerStore, encode_candidates, select_chunks};
+use self::filters::{apply_layer_name_filter, apply_segment_id_filter};
 mod register_with_dataset;
 use self::register_with_dataset::{RegisterWithDatasetResult, do_register_with_dataset};
+mod segment_count;
+use self::segment_count::{SegmentCount, recording_segments_in};
 
 #[cfg(not(target_arch = "wasm32"))]
 use crate::NamedPath;
@@ -106,69 +108,6 @@ impl RerunCloudHandlerSettings {
             }),
         })
     }
-}
-
-fn apply_segment_id_filter(
-    batch: RecordBatch,
-    filter: Option<&SegmentIdFilter>,
-) -> tonic::Result<RecordBatch> {
-    let Some(filter) = filter else {
-        return Ok(batch);
-    };
-    let Some(strategy) = filter.strategy.as_ref() else {
-        return Ok(batch);
-    };
-    let (ids, scan_only) = match strategy {
-        segment_id_filter::Strategy::ScanOnly(ids) => (&ids.segment_ids, true),
-        segment_id_filter::Strategy::Skip(ids) => (&ids.segment_ids, false),
-    };
-
-    let segment_ids = ScanSegmentTableDataframe::COLUMN_RERUN_SEGMENT_ID
-        .extract(&batch)
-        .map_err(|err| Status::internal(err.to_string()))?;
-    let mask = membership_mask(segment_ids.iter(), ids, scan_only);
-
-    arrow::compute::filter_record_batch(&batch, &mask)
-        .map_err(|err| Status::internal(format!("Unable to apply segment ID filter: {err:#}")))
-}
-
-fn apply_layer_name_filter(
-    batch: RecordBatch,
-    filter: Option<&LayerNameFilter>,
-) -> tonic::Result<RecordBatch> {
-    let Some(filter) = filter else {
-        return Ok(batch);
-    };
-    let Some(strategy) = filter.strategy.as_ref() else {
-        return Ok(batch);
-    };
-    let (names, scan_only) = match strategy {
-        layer_name_filter::Strategy::ScanOnly(names) => (&names.layer_names, true),
-        layer_name_filter::Strategy::Skip(names) => (&names.layer_names, false),
-    };
-
-    let layer_names = ScanDatasetManifestDataframe::COLUMN_RERUN_LAYER_NAME
-        .extract(&batch)
-        .map_err(|err| Status::internal(err.to_string()))?;
-    let mask = membership_mask(layer_names.iter(), names, scan_only);
-
-    arrow::compute::filter_record_batch(&batch, &mask)
-        .map_err(|err| Status::internal(format!("Unable to apply layer name filter: {err:#}")))
-}
-
-/// Keeps a row when whether `values` lists it matches `scan_only`.
-fn membership_mask<'a>(
-    column: impl Iterator<Item = &'a str>,
-    values: &[String],
-    scan_only: bool,
-) -> BooleanArray {
-    let values = values
-        .iter()
-        .map(String::as_str)
-        .collect::<ahash::HashSet<_>>();
-    column
-        .map(|value| values.contains(value) == scan_only)
-        .collect()
 }
 
 /// Builds a [`RerunCloudHandler`].
@@ -340,6 +279,7 @@ pub struct RerunCloudHandler {
     build_info: re_build_info::BuildInfo,
     store: tokio::sync::RwLock<InMemoryStore>,
     events_tx: tokio::sync::broadcast::Sender<WatchEventsResponse>,
+    segment_count: SegmentCount,
 }
 
 impl RerunCloudHandler {
@@ -360,6 +300,7 @@ impl RerunCloudHandler {
             #[cfg(not(target_arch = "wasm32"))]
             write_access_grants,
             build_info,
+            segment_count: SegmentCount::new(&store),
             store: tokio::sync::RwLock::new(store),
             events_tx,
         }
@@ -1337,7 +1278,12 @@ impl RerunCloudService for RerunCloudHandler {
         )]
         let entry_id = resolve_entry_id(&request, request.get_ref().id.as_ref())?;
 
-        self.store.write().await.delete_entry(entry_id)?;
+        {
+            let mut store = self.store.write().await;
+            let segments_before = recording_segments_in(&store, entry_id);
+            store.delete_entry(entry_id)?;
+            self.segment_count.changed(segments_before, 0);
+        }
 
         self.notify(watch_events_response::Kind::EntryDeleted(
             EntryDeletedEvent {
@@ -1482,13 +1428,20 @@ impl RerunCloudService for RerunCloudHandler {
                 .raise_required_client_protocol_level(ProtocolLevel::CHUNK_SEGMENT_FROM_REQUEST);
         }
 
+        let segments_before = recording_segments_in(&store, dataset_id);
+        let result =
+            do_register_with_dataset(&mut store, dataset_id, data_sources, on_duplicate).await;
+        self.segment_count
+            .changed(segments_before, recording_segments_in(&store, dataset_id));
+        drop(store);
+
         let RegisterWithDatasetResult {
             segment_ids,
             segment_layers,
             segment_types,
             storage_urls,
             task_ids,
-        } = do_register_with_dataset(&mut store, dataset_id, data_sources, on_duplicate).await?;
+        } = result?;
 
         let record_batch = RegisterWithDatasetDataframe::new(
             segment_ids,
@@ -1517,6 +1470,7 @@ impl RerunCloudService for RerunCloudHandler {
         let entry_id = get_entry_id_from_headers(&store, &request, ClientLevelCheck::Exempt)?;
         request.get_ref().sanity_check()?;
 
+        let segments_before = recording_segments_in(&store, entry_id);
         let dataset = store.dataset_mut(entry_id)?;
 
         let ext::UnregisterFromDatasetRequest {
@@ -1531,9 +1485,12 @@ impl RerunCloudService for RerunCloudHandler {
         let layers_to_drop: Option<HashSet<&LayerName>> =
             (!layers_to_drop.is_empty()).then(|| layers_to_drop.iter().collect());
 
-        _ = dataset
+        let removed = dataset
             .remove_layers(segments_to_drop.as_ref(), layers_to_drop.as_ref())
-            .await?;
+            .await;
+        self.segment_count
+            .changed(segments_before, recording_segments_in(&store, entry_id));
+        _ = removed?;
 
         store.cleanup_store_pool();
 

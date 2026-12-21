@@ -1186,6 +1186,67 @@ impl Properties for Feedback {
 
 // -----------------------------------------------
 
+/// Sent when a standalone Rerun DB Local server starts, from `rerun server` or `rr.server.Server`.
+///
+/// Not sent for the catalog the viewer hosts in-process.
+pub struct DbLocalStarted {
+    /// Whether the server accepts connections from other machines.
+    pub listens_beyond_localhost: bool,
+}
+
+impl Event for DbLocalStarted {
+    const NAME: &'static str = "db_local_started";
+}
+
+impl Properties for DbLocalStarted {
+    fn serialize(self, event: &mut AnalyticsEvent) {
+        let Self {
+            listens_beyond_localhost,
+        } = self;
+
+        event.insert("listens_beyond_localhost", listens_beyond_localhost);
+    }
+}
+
+// -----------------------------------------------
+
+/// Sent when a user who is not logged in follows the Rerun DB link in the "Connect to Rerun DB" dialog.
+pub struct ConnectDialogRerunDbClicked {}
+
+impl Event for ConnectDialogRerunDbClicked {
+    const NAME: &'static str = "connect_dialog_rerun_db_clicked";
+}
+
+impl Properties for ConnectDialogRerunDbClicked {
+    fn serialize(self, _event: &mut AnalyticsEvent) {
+        let Self {} = self;
+    }
+}
+
+// -----------------------------------------------
+
+/// Sent when the recording datasets of a standalone Rerun DB Local server pass a segment count.
+///
+/// Sent at most once per threshold and server. Contains no dataset or segment identifiers.
+pub struct DbLocalCatalogGrew {
+    /// The threshold that was passed, one of a few fixed values.
+    pub segments_at_least: u32,
+}
+
+impl Event for DbLocalCatalogGrew {
+    const NAME: &'static str = "db_local_catalog_grew";
+}
+
+impl Properties for DbLocalCatalogGrew {
+    fn serialize(self, event: &mut AnalyticsEvent) {
+        let Self { segments_at_least } = self;
+
+        event.insert("segments_at_least", i64::from(segments_at_least));
+    }
+}
+
+// -----------------------------------------------
+
 /// The user opened the settings screen.
 pub struct SettingsOpened {}
 

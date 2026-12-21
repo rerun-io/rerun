@@ -214,3 +214,38 @@ async fn scan_manifest(
     )
     .unwrap()
 }
+
+#[tokio::test]
+async fn segment_count_follows_registration() {
+    let service = RerunCloudHandlerBuilder::new_temporary(re_build_info::cargo_build_info!())
+        .build()
+        .expect("failed to build handler");
+    let sources = DataSourcesDefinition::new_with_tuid_prefix(
+        1,
+        [
+            LayerDefinition::simple("segment1", &["my/entity"]),
+            LayerDefinition::simple("segment2", &["my/entity"]),
+        ],
+    );
+
+    let dataset = service.create_dataset_entry_with_name("my_dataset").await;
+    service
+        .register_with_dataset_name_blocking("my_dataset", sources.to_data_sources())
+        .await;
+    assert_eq!(service.num_recording_segments(), 2);
+
+    service
+        .unregister_from_dataset_name_blocking("my_dataset", &["segment1"], &[])
+        .await
+        .unwrap();
+    assert_eq!(service.num_recording_segments(), 1);
+
+    service
+        .delete_entry(
+            tonic::Request::new(re_protos::cloud::v1alpha1::DeleteEntryRequest::default())
+                .with_entry_id(dataset.details.id),
+        )
+        .await
+        .unwrap();
+    assert_eq!(service.num_recording_segments(), 0);
+}

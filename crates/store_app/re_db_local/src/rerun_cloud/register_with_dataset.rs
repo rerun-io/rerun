@@ -291,6 +291,7 @@ fn rrd_path_from_url(storage_url: &url::Url) -> tonic::Result<PathBuf> {
         _ => storage_url.to_file_path(),
     };
 
+    // TODO(RR-6744): report an unsupported scheme such as `s3://` as such, not as a missing file.
     let Ok(rrd_path) = rrd_path else {
         return Err(tonic::Status::not_found(format!(
             "RRD file not found, could not load URI: {storage_url}"

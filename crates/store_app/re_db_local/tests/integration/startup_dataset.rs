@@ -71,3 +71,33 @@ async fn startup_dataset_keeps_every_recording_of_a_file() {
         .collect_vec();
     assert_eq!(segment_ids, ["recording_one", "recording_two"]);
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn startup_dataset_counts_one_segment_per_recording() {
+    let dir = tempfile::tempdir().expect("temp dir");
+    let store_ids = [
+        StoreId::recording(ApplicationId::from("app_two"), "recording_two"),
+        StoreId::recording(ApplicationId::from("app_one"), "recording_one"),
+    ];
+    let path = re_redap_tests::create_multi_store_recording_in(
+        741,
+        "two_recordings",
+        &store_ids,
+        dir.path(),
+    )
+    .expect("recording");
+
+    let handler = RerunCloudHandlerBuilder::new(re_build_info::cargo_build_info!())
+        .with_rrds_as_dataset(
+            EntryName::new("my_dataset").expect("valid entry name"),
+            vec![path],
+            IfDuplicateBehavior::Error,
+            OnError::Abort,
+        )
+        .await
+        .expect("dataset loads")
+        .build()
+        .expect("failed to build handler");
+
+    assert_eq!(handler.num_recording_segments(), 2);
+}

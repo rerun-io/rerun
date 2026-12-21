@@ -1674,7 +1674,12 @@ impl RedapServers {
             command_sender: &self.command_sender,
         };
 
-        self.server_modal_ui.ui(app_ctx, &ctx, ui);
+        let has_remote_server = self
+            .servers
+            .values()
+            .any(|server| !server.origin().is_localhost());
+        self.server_modal_ui
+            .ui(app_ctx, &ctx, ui, has_remote_server);
 
         // Read every frame, so the open modal keeps up with the dataset.
         let asset_slots = self

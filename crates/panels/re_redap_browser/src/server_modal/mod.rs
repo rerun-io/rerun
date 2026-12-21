@@ -161,7 +161,13 @@ impl ServerModal {
         self.auth.reset_login_flow();
     }
 
-    pub fn ui(&mut self, app_ctx: &AppContext<'_>, ctx: &Context<'_>, ui: &egui::Ui) {
+    pub fn ui(
+        &mut self,
+        app_ctx: &AppContext<'_>,
+        ctx: &Context<'_>,
+        ui: &egui::Ui,
+        has_remote_server: bool,
+    ) {
         let was_open = self.modal.is_open();
 
         self.modal.ui(
@@ -309,6 +315,24 @@ impl ServerModal {
                 });
 
                 auth_ui(ui, app_ctx, &mut self.auth);
+
+                if matches!(self.mode, ServerModalMode::Add)
+                    && !app_ctx.logged_in()
+                    && !has_remote_server
+                {
+                    ui.add_space(8.0);
+                    ui.horizontal_wrapped(|ui| {
+                        ui.weak("New to Rerun DB?");
+                        if ui
+                            .re_inline_hyperlink("See what it does", "https://rerun.com/db")
+                            .clicked()
+                        {
+                            re_analytics::record(|| {
+                                re_analytics::event::ConnectDialogRerunDbClicked {}
+                            });
+                        }
+                    });
+                }
 
                 ui.add_space(24.0);
 
@@ -516,7 +540,7 @@ mod tests {
                     let ctx = Context {
                         command_sender: &command_sender,
                     };
-                    modal.borrow_mut().ui(&viewer_ctx.app_ctx, &ctx, ui);
+                    modal.borrow_mut().ui(&viewer_ctx.app_ctx, &ctx, ui, false);
                 });
             });
         harness.run();

@@ -79,6 +79,7 @@ tonic.workspace = true
 url.workspace = true
 
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+re_analytics.workspace = true
 re_format.workspace = true
 re_relay_server.workspace = true
 re_tcp.workspace = true
