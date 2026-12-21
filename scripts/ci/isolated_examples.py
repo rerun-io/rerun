@@ -4,7 +4,7 @@ An "isolated" example is one that has its own uv project (separate pyproject.tom
 because its dependency closure conflicts with the workspace .venv (e.g. LeRobot requiring Python >=3.12).
 Each such example opts in by setting `[tool.rerun-example] isolated = true` in its pyproject.toml.
 
-Fails on the first non-zero exit.
+Exits non-zero if any isolated example fails.
 """
 
 from __future__ import annotations
@@ -12,6 +12,7 @@ from __future__ import annotations
 import argparse
 import subprocess
 import sys
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import tomli
@@ -33,6 +34,27 @@ def _announce(projects: list[Path], repo_root: Path, verb: str) -> None:
         print(f"  - {project.relative_to(repo_root)}")
 
 
+def _lint_one(project: Path, repo_root: Path) -> tuple[Path, int, str]:
+    rel = project.relative_to(repo_root)
+    sync_proc = subprocess.run(
+        ["uv", "sync", "--frozen", "--no-install-package", "rerun-sdk"],
+        cwd=project,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        text=True,
+    )
+    if sync_proc.returncode != 0:
+        return rel, sync_proc.returncode, sync_proc.stdout
+    lint_proc = subprocess.run(
+        ["uv", "run", "--no-sync", "ty", "check", "--error", "deprecated"],
+        cwd=project,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        text=True,
+    )
+    return rel, lint_proc.returncode, sync_proc.stdout + lint_proc.stdout
+
+
 def cmd_lint(examples_dir: Path, repo_root: Path) -> int:
     projects = discover_isolated(examples_dir)
     if not projects:
@@ -40,20 +62,18 @@ def cmd_lint(examples_dir: Path, repo_root: Path) -> int:
         return 1
     _announce(projects, repo_root, "Linting")
 
-    for project in projects:
-        print(f"\n=== {project.relative_to(repo_root)} ===", flush=True)
-        subprocess.run(
-            ["uv", "sync", "--frozen", "--no-install-package", "rerun-sdk"],
-            cwd=project,
-            check=True,
-        )
-        subprocess.run(
-            ["uv", "run", "--no-sync", "ty", "check", "--error", "deprecated"],
-            cwd=project,
-            check=True,
-        )
+    exit_code = 0
+    with ThreadPoolExecutor(max_workers=len(projects)) as executor:
+        futures = [executor.submit(_lint_one, project, repo_root) for project in projects]
+        for future in futures:
+            rel, returncode, output = future.result()
+            print(f"\n=== {rel} ===", flush=True)
+            if output:
+                print(output, end="" if output.endswith("\n") else "\n", flush=True)
+            if returncode != 0:
+                exit_code = returncode
 
-    return 0
+    return exit_code
 
 
 def cmd_check_lock(examples_dir: Path, repo_root: Path) -> int:

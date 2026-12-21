@@ -378,12 +378,7 @@ py-lint-rerun-ty = { depends-on = [
 # The script auto-discovers any example whose pyproject.toml sets
 # `[tool.rerun-example] isolated = true` and type-checks it with ty.
 py-lint-isolated-examples = "python scripts/ci/isolated_examples.py lint"
-py-lint = { depends-on = [
-  "py-lint-rerun-ty", # Fast first
-  "py-lint-non-sdk",
-  "py-lint-rerun",
-  "py-lint-isolated-examples",
-] }
+py-lint = "python scripts/ci/py_lint.py"
 
 rs-plot-dashboard = { cmd = "cargo r -p plot_dashboard_stress --release --" }
 
