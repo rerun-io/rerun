@@ -1,0 +1,6 @@
+# Configuration for `scripts/relint`.
+
+# Rules that do not apply to this project.
+disabled_rules = [
+  "unread_error_enum", # rerun uses `thiserror` enums for compat
+]

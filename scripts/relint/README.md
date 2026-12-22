@@ -27,6 +27,9 @@ In markdown files and doc comments, `relint` lints the Rust code blocks, with th
 Rules that do not apply to a project are disabled in a `relint.toml`, which applies to all files under its directory.
 `relint --list-rules` lists all rules.
 
+`unread_error_enum` flags a private `thiserror` enum when no non-test code in the same file matches on any of its variants (e.g. `match`, `if let`, `let … else`, or `matches!`).
+Constructing, returning, or formatting a variant does not count.
+
 ## Allowing a rule
 
 Put `// relint: allow(rule_name): reason` at the end of the line the diagnostic points to, or on its own line above it.

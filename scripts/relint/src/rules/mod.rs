@@ -21,6 +21,7 @@ mod snapshot_options_default;
 mod string_error;
 mod todo_message;
 mod tokio_runtime;
+mod unread_error_enum;
 mod vertical_spacing;
 mod zip_chain_method;
 
@@ -74,6 +75,7 @@ pub const RULES: &[Rule] = &[
     todo_message::RULE,
     tokio_runtime::RULE,
     result_alias::TONIC_RULE,
+    unread_error_enum::RULE,
     field_count::VARIANT_RULE,
     vertical_spacing::RULE,
     zip_chain_method::RULE,
@@ -162,9 +164,10 @@ fn test_ranges(file: &SourceFile) -> Vec<TextRange> {
     }
     file.syntax()
         .descendants()
-        .filter_map(ast::Item::cast)
-        .filter(|item| ast::HasAttrs::attrs(item).any(|attr| is_test_attr(&attr)))
-        .map(|item| item.syntax().text_range())
+        .filter_map(ast::Attr::cast)
+        .filter(is_test_attr)
+        .filter_map(|attr| attr.syntax().parent())
+        .map(|node| node.text_range())
         .collect()
 }
 
