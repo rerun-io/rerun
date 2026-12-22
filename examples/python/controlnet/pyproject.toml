@@ -7,7 +7,7 @@ dependencies = [
   "accelerate",
   "opencv-python",
   "pillow",
-  "diffusers<0.39",
+  "diffusers>=0.42.0,<0.43",
   "numpy",
   "torch", # this will use the version defined in the uv workspace
   "transformers>=5.5.0", # >=5.5.0 clears three code-execution advisories in 4.x
