@@ -651,6 +651,11 @@ panic = "abort" # This leads to better optimizations and smaller binaries (and i
 lto = "thin" # This leads to smaller binaries, but slower compile times.
 codegen-units = 1 # Smaller binaries (but slower compile time)
 
+# `release`, plus enough debug info to symbolize backtraces and CPU profiles (function, file, line).
+[profile.release-symbols]
+inherits = "release"
+debug = "line-tables-only"
+
 [profile.web-release]
 panic = 'abort' # Removes panic handling code
 inherits = "release"

@@ -532,6 +532,10 @@ py-sync-snippets = { cmd = "pixi run uv sync --group snippets --inexact --no-ins
 
 # Build the `rerun-sdk` package in release mode.
 py-build-release = { cmd = "uv run maturin develop --uv --release --manifest-path rerun_py/Cargo.toml --extras=tests,catalog,dataloader", env = { RERUN_ALLOW_MISSING_BIN = "1" } }
+
+# Build the `rerun-sdk` package in release mode with line-level debug info, for profiling.
+py-build-release-symbols = { cmd = "uv run maturin develop --uv --profile release-symbols --manifest-path rerun_py/Cargo.toml --extras=tests,catalog,dataloader", env = { RERUN_ALLOW_MISSING_BIN = "1" } }
+
 # Build and install the `rerun-sdk` package with the `web_viewer` & `server` feature.
 py-build-web-viewer = { cmd = "uv run maturin develop --uv --manifest-path rerun_py/Cargo.toml --features web_viewer --extras=tests,catalog,dataloader", depends-on = [
   "rerun-build-native-and-web",

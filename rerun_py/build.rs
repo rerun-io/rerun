@@ -4,6 +4,12 @@ fn main() {
     // Required for `cargo build` to work on mac: https://pyo3.rs/main/building-and-distribution#macos
     pyo3_build_config::add_extension_module_link_args();
 
+    // Split debug files and symbol servers find the debug info of a binary by its build ID,
+    // which not every linker writes by default.
+    if std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("linux") {
+        println!("cargo::rustc-cdylib-link-arg=-Wl,--build-id=sha1");
+    }
+
     re_build_tools::export_build_info_vars_for_crate("rerun_py");
 
     // Prevent builds without PYO3_CONFIG_FILE in isolated environments.

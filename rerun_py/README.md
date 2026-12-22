@@ -90,6 +90,11 @@ For an optimized build, use:
 pixi run py-build-release
 ```
 
+For an optimized build with line-level debug info, e.g. for CPU profiling, use:
+```sh
+pixi run py-build-release-symbols
+```
+
 Run an example in the development environment:
 ```sh
 pixi run uvpy examples/python/minimal/minimal.py
