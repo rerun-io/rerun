@@ -52,12 +52,11 @@ async fn reads_spans_and_serves_the_head_and_tail_from_its_cache() {
     assert_eq!(server.requests(), requests_at_open + 1);
 }
 
-/// `HEAD` is how the object's size is learned when `Content-Range` is hidden.
+/// Every later read depends on the object's size, which only `Content-Range` gives.
 #[tokio::test]
-async fn learns_the_size_with_head_when_content_range_is_hidden() {
-    let object = object(64 * 1024);
+async fn refuses_a_host_that_hides_content_range() {
     let server = RangeServer::serve(
-        object.clone(),
+        object(64 * 1024),
         RangeServerOptions {
             hide_content_range: true,
             ..Default::default()
@@ -65,12 +64,10 @@ async fn learns_the_size_with_head_when_content_range_is_hidden() {
     )
     .await;
 
-    server.fail_next_head(2, 500);
-    let reader = open_reader(server.url()).await.unwrap();
-    assert_eq!(reader.size(), object.len() as u64);
-
-    // A range read of the head, three `HEAD`s, and a range read of the tail.
-    assert_eq!(server.requests(), 5);
+    let err = open_reader(server.url()).await.unwrap_err();
+    assert_eq!(err.kind(), DirectFetchErrorKind::Permanent, "{err}");
+    assert!(err.to_string().contains("Content-Range"), "{err}");
+    assert_eq!(server.requests(), 1);
 }
 
 #[tokio::test]
@@ -146,7 +143,7 @@ async fn an_object_too_small_for_a_header_fails_after_one_request() {
     }
 }
 
-/// Without `If-Match`, as on the web, the response's version tells the replacement apart.
+/// When the host ignores `If-Match`, the response's version tells the replacement apart.
 #[tokio::test]
 async fn a_read_after_the_object_was_replaced_is_reported_as_changed() {
     for ignore_if_match in [false, true] {

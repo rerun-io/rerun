@@ -8,7 +8,6 @@ use re_protos::cloud::v1alpha1::ext::url_strip_query;
 use re_span::Span;
 use tracing::Instrument as _;
 
-use crate::error::classify_http_status;
 use crate::http::{RangeResponseHead, check_range_response};
 use crate::{
     DirectFetchError, DirectFetchErrorKind, ObjectVersion, RetryFailure, build_range_request,
@@ -34,13 +33,18 @@ const MAX_SHARED_READERS: usize = 16;
 /// How many bytes of the object's head [`HttpRangeReader::open`] caches: an RRD's stream header.
 const HEAD_BYTES: u64 = re_log_encoding::StreamHeader::ENCODED_SIZE_BYTES as u64;
 
+/// How to configure a host so the web Viewer can read objects from it with range requests.
+const CORS_HELP: &str = "https://rerun.io/docs/visualize/extend#cors";
+
 /// Positional reads of a remote object, served by HTTP range requests.
 ///
 /// Reads after the first fail with [`crate::DirectFetchErrorKind::SourceChanged`] instead of
-/// reading a replaced object, as far as [`ObjectVersion::check`] can tell.
-/// On native, they also carry the object's `ETag` as `If-Match`.
-/// On the web, requests carry no header but a single-range `Range`, which the Fetch standard
-/// treats as CORS-safelisted, so browsers that follow it send no preflight.
+/// reading a replaced object.
+/// They carry the object's strong `ETag` as `If-Match`, and [`ObjectVersion::check`] catches
+/// hosts that ignore it.
+///
+/// On the web, the host must allow `If-Match` and expose `Content-Range` and `ETag` through CORS:
+/// <https://rerun.io/docs/visualize/extend#cors>.
 ///
 /// Clones share the cached head and tail, and the HTTP client's connections.
 #[derive(Clone)]
@@ -68,7 +72,8 @@ impl HttpRangeReader {
     /// Open a remote object for positional reads, learning its size and caching its head and tail.
     ///
     /// Fails, without downloading the object, if the server does not honor range requests.
-    /// Also fails if the object's size cannot be learned, since every later read depends on it.
+    /// Also fails if the range response carries no readable `Content-Range`, since every later
+    /// read depends on the object's size.
     ///
     /// `http_client` must have a connection pool of its own, like
     /// [`crate::DIRECT_FETCH_HTTP_CLIENT`], because requests are sent on the current runtime.
@@ -106,13 +111,21 @@ impl HttpRangeReader {
         .await?;
 
         let version = head.version;
-        let size = match head.object_size {
-            Some(size) => size,
-
-            // Browsers hide `Content-Range` unless the host exposes it, while `Content-Length` is
-            // always readable.
-            None => content_length_from_head(&http_client, &url).await?,
-        };
+        let size = head.object_size.ok_or_else(|| {
+            let hint = if cfg!(target_arch = "wasm32") {
+                format!(
+                    " The host must expose it to the browser with \
+                     `Access-Control-Expose-Headers: Content-Range, ETag`; see {CORS_HELP}"
+                )
+            } else {
+                String::new()
+            };
+            DirectFetchError::permanent(format!(
+                "cannot learn the object's size: the range response carries no readable \
+                 Content-Range.{hint}"
+            ))
+            .with_url(&url)
+        })?;
 
         let tail_len = tail_bytes.min(size);
         let tail = if tail_len == 0 {
@@ -421,89 +434,4 @@ async fn read_body(
             Ok(body.freeze())
         }
     }
-}
-
-/// The size of the object, from the `Content-Length` of a `HEAD` request, retrying failures that
-/// may be transient.
-async fn content_length_from_head(
-    http_client: &reqwest::Client,
-    url: &url::Url,
-) -> Result<u64, DirectFetchError> {
-    retry_direct_fetch(
-        || async {
-            let request = http_client.head(url.clone());
-            // See `build_range_request`.
-            #[cfg(target_arch = "wasm32")]
-            let request = request.fetch_cache_no_cache();
-            let request = request.build().map_err(|err| {
-                DirectFetchError::permanent(format!("Request builder error: {err}"))
-            })?;
-            let url = url.clone();
-            crate::http::execute(
-                http_client,
-                request,
-                0,
-                move |http_client, request| async move {
-                    send_head_request(&http_client, request, &url).await
-                },
-            )
-            .await
-        },
-        |_, _| {},
-    )
-    .instrument(tracing::debug_span!("direct_fetch_head"))
-    .await
-    .map_err(RetryFailure::into_error)
-}
-
-async fn send_head_request(
-    http_client: &reqwest::Client,
-    request: reqwest::Request,
-    url: &url::Url,
-) -> Result<u64, DirectFetchError> {
-    #[expect(clippy::disallowed_methods)] // The caller guarantees a connection pool of its own.
-    let response = http_client.execute(request).await?;
-
-    let status = response.status();
-    if !status.is_success() {
-        let err = classify_http_status(status);
-
-        // A presigned URL covers one method, so a fresh URL signed for `GET` is refused too.
-        let refuses_head = err.kind() == DirectFetchErrorKind::Refused
-            || status == reqwest::StatusCode::METHOD_NOT_ALLOWED
-            || status == reqwest::StatusCode::NOT_IMPLEMENTED;
-        if !refuses_head {
-            return Err(err.with_url(url));
-        }
-
-        let hint = if cfg!(target_arch = "wasm32") {
-            " Expose it to the browser with `Access-Control-Expose-Headers: Content-Range`."
-        } else {
-            ""
-        };
-        return Err(DirectFetchError::permanent(format!(
-            "cannot learn the object's size: range responses carry no readable Content-Range, \
-             and the server answered HEAD with {status}.{hint}"
-        ))
-        .with_url(url));
-    }
-
-    content_length(response.headers()).ok_or_else(|| {
-        DirectFetchError::permanent(
-            "cannot learn the object's size: the server exposes neither Content-Range nor a \
-             Content-Length on HEAD",
-        )
-        .with_url(url)
-    })
-}
-
-/// The `Content-Length` header, read directly: a `HEAD` response has no body to size.
-fn content_length(headers: &reqwest::header::HeaderMap) -> Option<u64> {
-    headers
-        .get(reqwest::header::CONTENT_LENGTH)?
-        .to_str()
-        .ok()?
-        .trim()
-        .parse()
-        .ok()
 }

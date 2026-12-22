@@ -4,7 +4,8 @@ use crate::DirectFetchError;
 
 /// The version of an object, as a response describes it.
 ///
-/// Comparing versions finds a replaced object on the web, where requests carry no `If-Match`.
+/// Comparing versions finds a replaced object when the host ignores `If-Match`, as CDNs serving
+/// a transformed body do, or when it has no strong `ETag` to send.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct ObjectVersion {
     /// Hidden from the browser unless the host exposes it.

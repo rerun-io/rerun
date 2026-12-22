@@ -76,15 +76,13 @@ pub fn build_range_request(
         .header("Range", format!("bytes={range_start}-{range_end}"));
 
     // If-Match makes the object store reject the request if the object changed.
-    // It is not CORS-safelisted, so on the web it would cost every host a preflight.
-    if cfg!(not(target_arch = "wasm32"))
-        && let Some(etag) = expected_etag.and_then(ETag::as_if_match)
-    {
+    // It is not CORS-safelisted, so on the web the host must allow it, and browsers send a
+    // preflight, which they cache for the host's `Access-Control-Max-Age`.
+    if let Some(etag) = expected_etag.and_then(ETag::as_if_match) {
         request = request.header(reqwest::header::IF_MATCH, etag);
     }
 
     // Browsers may cache range responses, and serve those of an object that was since replaced.
-    // Revalidating them uses `If-None-Match`, which the browser sends without a preflight.
     #[cfg(target_arch = "wasm32")]
     let request = request.fetch_cache_no_cache();
 

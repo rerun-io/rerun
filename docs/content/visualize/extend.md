@@ -179,6 +179,15 @@ Set `Access-Control-Allow-Origin` on the file host to that origin:
 For S3 and GCS, this is the bucket's CORS configuration.
 The native Viewer does not need CORS.
 
+When the Web Viewer reads only the parts of a file it needs, with HTTP range requests, the host must also:
+- Allow the `Range` and `If-Match` request headers.
+  `If-Match` makes the browser send a preflight request, so set a max age to let it cache that.
+- Expose the `Content-Range` and `ETag` response headers.
+  Without a readable `Content-Range`, the Web Viewer cannot learn the file's size, and fails to open it.
+
+The [Rerun DB bucket settings](../rerun-db/object-stores.md#what-to-configure) show these for S3 and GCS.
+Store the file uncompressed: a host that compresses files on the fly, such as Google Cloud Storage serving an object uploaded with `Content-Encoding: gzip`, answers range requests with bytes of the compressed file.
+
 This is for files. For a `rerun+http://` connection to a gRPC server, see [Connecting to a gRPC server from another origin](../integrations/embed-web.md#connecting-to-a-grpc-server-from-another-origin-cors).
 
 ## Export screenshots, videos, and point clouds

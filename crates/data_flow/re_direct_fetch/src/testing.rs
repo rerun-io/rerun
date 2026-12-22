@@ -22,7 +22,7 @@ pub struct RangeServerOptions {
     /// Answer each range with one more byte than it asked for, when the object has one.
     pub overlong_ranges: bool,
 
-    /// Ignore `If-Match`, like the web, where requests carry none.
+    /// Ignore `If-Match`, like a CDN that serves a transformed body.
     pub ignore_if_match: bool,
 
     /// Send `206` bodies chunked, with no `Content-Length`.
@@ -58,9 +58,6 @@ struct State {
 struct Failures {
     count: u64,
     status: u16,
-
-    /// Fail only `HEAD` requests.
-    head_only: bool,
 }
 
 #[derive(Clone)]
@@ -148,20 +145,7 @@ impl RangeServer {
 
     /// Answer the next `n` requests with `status`.
     pub fn fail_next(&self, n: u64, status: u16) {
-        *self.state.failures.lock() = Failures {
-            count: n,
-            status,
-            head_only: false,
-        };
-    }
-
-    /// Answer the next `n` `HEAD` requests with `status`.
-    pub fn fail_next_head(&self, n: u64, status: u16) {
-        *self.state.failures.lock() = Failures {
-            count: n,
-            status,
-            head_only: true,
-        };
+        *self.state.failures.lock() = Failures { count: n, status };
     }
 
     /// Answer `403 Forbidden` to requests whose target contains `text`, like an expired presigned
@@ -200,8 +184,7 @@ async fn answer(mut socket: tokio::net::TcpStream, state: Arc<State>) {
 
     let failure = {
         let mut failures = state.failures.lock();
-        let applies = !failures.head_only || target.starts_with("head ");
-        (failures.count > 0 && applies).then(|| {
+        (failures.count > 0).then(|| {
             failures.count -= 1;
             failures.status
         })
