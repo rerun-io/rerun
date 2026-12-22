@@ -380,6 +380,7 @@ impl ChunkStore {
                 };
 
                 let is_transform = preserves_static_transforms(column.descriptor.archetype);
+                let mut num_superseded_events = 0;
 
                 self.static_chunk_ids_per_entity
                     .entry(chunk.entity_path().clone())
@@ -422,10 +423,29 @@ impl ChunkStore {
                                     .insert(*cur_chunk_id, cur_row_id_min_for_chunk);
                             }
 
+                            num_superseded_events = self
+                                .physical_chunks_per_chunk_id
+                                .get(cur_chunk_id)
+                                .and_then(|chunk| chunk.num_events_for_component(*component))
+                                .unwrap_or(0);
+
                             *cur_chunk_id = chunk.id();
+                        } else {
+                            // The new chunk is older than what we already have.
+                            num_superseded_events =
+                                chunk.num_events_for_component(*component).unwrap_or(0);
                         }
                     })
                     .or_insert_with(|| chunk.id());
+
+                if 0 < num_superseded_events {
+                    *self
+                        .num_superseded_static_events_per_entity
+                        .entry(chunk.entity_path().clone())
+                        .or_default()
+                        .entry(*component)
+                        .or_default() += num_superseded_events;
+                }
             }
 
             self.static_chunks_stats += ChunkStoreChunkStats::from_chunk(chunk);
@@ -732,6 +752,7 @@ impl ChunkStore {
             temporal_chunk_ids_per_entity,
             temporal_physical_chunks_stats,
             static_chunk_ids_per_entity,
+            num_superseded_static_events_per_entity,
             static_chunks_stats,
             queried_chunk_id_tracker: _,
             generation: _,
@@ -739,6 +760,7 @@ impl ChunkStore {
         } = self;
 
         schema.drop_entity(entity_path);
+        num_superseded_static_events_per_entity.remove(entity_path);
 
         let dropped_static_chunks = {
             let dropped_static_chunk_ids: BTreeSet<_> = static_chunk_ids_per_entity
@@ -1139,6 +1161,14 @@ mod tests {
             child_frames.len(),
         );
 
+        assert_eq!(
+            store.num_logged_static_events_for_component(
+                &entity_path,
+                archetypes::Transform3D::descriptor_child_frame().component,
+            ),
+            3,
+        );
+
         Ok(())
     }
 
@@ -1179,6 +1209,62 @@ mod tests {
             "non-transform static data should be deduplicated to the latest value, \
              but {num_rows} rows survived",
         );
+
+        Ok(())
+    }
+
+    /// Static events must be counted even after they were overwritten, whatever the insertion order.
+    #[test]
+    fn overwritten_static_events_are_counted() -> anyhow::Result<()> {
+        re_log::setup_logging();
+
+        let entity_path = EntityPath::from("points");
+        let points = MyPoints::descriptor_points();
+        let colors = MyPoints::descriptor_colors();
+
+        let row = |builder: re_chunk::ChunkBuilder| {
+            builder.with_component_batches(
+                RowId::new(),
+                TimePoint::STATIC,
+                [(points.clone(), &[MyPoint::new(1.0, 1.0)] as _)],
+            )
+        };
+        let two_rows = Arc::new(row(row(Chunk::builder(entity_path.clone()))).build()?);
+        let with_colors = Arc::new(
+            Chunk::builder(entity_path.clone())
+                .with_component_batches(
+                    RowId::new(),
+                    TimePoint::STATIC,
+                    [
+                        (points.clone(), &[MyPoint::new(2.0, 2.0)] as _),
+                        (colors.clone(), &[MyColor::from_rgb(255, 0, 0)] as _),
+                    ],
+                )
+                .build()?,
+        );
+
+        for chunks in [[&two_rows, &with_colors], [&with_colors, &two_rows]] {
+            let mut store = ChunkStore::new(
+                re_log_types::StoreId::random(re_log_types::StoreKind::Recording, "test_app"),
+                Default::default(),
+            );
+            for chunk in chunks {
+                store.insert_chunk(chunk)?;
+            }
+
+            let num_logged = |store: &ChunkStore, component| {
+                store.num_logged_static_events_for_component(&entity_path, component)
+            };
+            assert_eq!(num_logged(&store, points.component), 3);
+            assert_eq!(num_logged(&store, colors.component), 1);
+            assert_eq!(
+                store.num_physical_static_events_for_component(&entity_path, points.component),
+                1,
+            );
+
+            store.drop_entity_path(&entity_path);
+            assert_eq!(num_logged(&store, points.component), 0);
+        }
 
         Ok(())
     }
