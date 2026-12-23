@@ -61,6 +61,15 @@ function(download_and_build_arrow)
         file(MAKE_DIRECTORY ${ARROW_DOWNLOAD_PATH}/src/arrow_cpp-build/release/)
     endif()
 
+    # Arrow 18's NEON code doesn't compile with MSVC for ARM64:
+    # it uses `xsimd::make_sized_batch_t`, which the bundled xsimd doesn't define for MSVC ARM64.
+    # Build without SIMD there, which only affects Arrow's performance.
+    if(MSVC AND "${CMAKE_CXX_COMPILER_ARCHITECTURE_ID}" STREQUAL "ARM64")
+        set(ARROW_SIMD_ARGS -DARROW_SIMD_LEVEL=NONE -DARROW_RUNTIME_SIMD_LEVEL=NONE)
+    else()
+        set(ARROW_SIMD_ARGS "")
+    endif()
+
     if(CMAKE_BUILD_TYPE STREQUAL "Debug")
         set(ARROW_CMAKE_PRESET ninja-debug-minimal)
     else()
@@ -127,6 +136,7 @@ function(download_and_build_arrow)
         -DARROW_IPC=ON # Needed due to: https://github.com/apache/arrow/issues/44563
         -DARROW_JEMALLOC=OFF # We encountered some build issues with jemalloc, use mimalloc instead.
         -DARROW_MIMALLOC=ON
+        ${ARROW_SIMD_ARGS}
         -DARROW_USE_ASAN=${ARROW_ASAN}
         -DARROW_USE_TSAN=OFF
         -DARROW_USE_UBSAN=OFF
