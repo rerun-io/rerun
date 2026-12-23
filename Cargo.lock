@@ -12575,6 +12575,7 @@ dependencies = [
 name = "re_view_text_log"
 version = "0.48.0-alpha.1+dev"
 dependencies = [
+ "arrow",
  "egui",
  "egui_table",
  "itertools 0.15.0",

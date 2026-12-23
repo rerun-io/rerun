@@ -51,6 +51,7 @@
 #include "components/table_layout_kind.hpp"
 #include "components/tensor_dimension_index_slider.hpp"
 #include "components/text_log_column.hpp"
+#include "components/text_log_layout.hpp"
 #include "components/time_int.hpp"
 #include "components/time_range.hpp"
 #include "components/timeline_column.hpp"

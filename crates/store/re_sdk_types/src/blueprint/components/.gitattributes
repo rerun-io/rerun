@@ -51,6 +51,7 @@ sql_filter_expression.rs linguist-generated=true
 table_layout_kind.rs linguist-generated=true
 tensor_dimension_index_slider.rs linguist-generated=true
 text_log_column.rs linguist-generated=true
+text_log_layout.rs linguist-generated=true
 time_int.rs linguist-generated=true
 time_range.rs linguist-generated=true
 timeline_column.rs linguist-generated=true

@@ -80,7 +80,7 @@ Filter for rows to display in the view.
 Formatting options for the text log view.
 
 * `monospace_body`: Whether to use a monospace font for the log message body.
-* `wrap_body`: Whether to show whole messages, wrapped to the width of the view.
+* `layout`: How to lay out the log.
 
 ## API reference links
  * 🐍 [Python API docs for `TextLogView`](https://ref.rerun.io/docs/python/stable/blueprint_views#rerun.blueprint.views.TextLogView)

@@ -889,6 +889,28 @@ fn generate_component_reflection() -> Result<ComponentReflectionMap, Serializati
             },
         ),
         (
+            <TextLogLayout as Component>::name(),
+            ComponentTypeReflection {
+                docstring_md: "How a text log view lays out its messages.\n\n⚠\u{fe0f} **This type is _unstable_ and may change significantly in a way that the data won't be backwards compatible.**",
+                deprecation_summary: None,
+                custom_placeholder: Some(TextLogLayout::default().to_arrow()?),
+                datatype: TextLogLayout::arrow_data_type(),
+                encoding: None,
+                enum_variants: Some(&[
+                    EnumVariantReflection {
+                        value: 1,
+                        name: "Table",
+                    },
+                    EnumVariantReflection {
+                        value: 2,
+                        name: "Messages",
+                    },
+                ]),
+                own_chunk: false,
+                verify_arrow_array: TextLogLayout::verify_arrow_array,
+            },
+        ),
+        (
             <TimeInt as Component>::name(),
             ComponentTypeReflection {
                 docstring_md: "A reference to a time.",
@@ -6281,10 +6303,10 @@ fn generate_archetype_reflection() -> ArchetypeReflectionMap {
                         flags: ArchetypeFieldFlags::UI_EDITABLE,
                     },
                     ArchetypeFieldReflection {
-                        name: "wrap_body",
-                        display_name: "Wrap body",
-                        component_type: "rerun.blueprint.components.Enabled".into(),
-                        docstring_md: "Whether to show whole messages, wrapped to the width of the view.\n\nDefaults to not being enabled, which shows only the first line of each message.",
+                        name: "layout",
+                        display_name: "Layout",
+                        component_type: "rerun.blueprint.components.TextLogLayout".into(),
+                        docstring_md: "How to lay out the log.\n\nDefaults to a table with one line per message.",
                         flags: ArchetypeFieldFlags::UI_EDITABLE,
                     },
                 ],

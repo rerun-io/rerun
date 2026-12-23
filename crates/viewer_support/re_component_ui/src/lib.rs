@@ -42,8 +42,8 @@ use re_sdk_types::ColormapSelection;
 use re_sdk_types::blueprint::components::{
     AngularSpeed, BackgroundKind, BoundsFit, Corner2D, Enabled, Eye3DKind, ForceDistance,
     ForceIterations, ForceStrength, GraphLayoutDirection, GridSpacing, LinkAxis,
-    LockRangeDuringZoom, MapProvider, NearClipPlane, PointsDisplay, RootContainer, TooltipMode,
-    TransformEdgeFilter, TransformFrameFilter, ViewDensity, ViewMaximized, Volume,
+    LockRangeDuringZoom, MapProvider, NearClipPlane, PointsDisplay, RootContainer, TextLogLayout,
+    TooltipMode, TransformEdgeFilter, TransformFrameFilter, ViewDensity, ViewMaximized, Volume,
 };
 use re_sdk_types::components::{
     AggregationPolicy, AlbedoFactor, AxisLength, Bool, CellSize, Color, DepthMeter, DrawOrder,
@@ -151,6 +151,7 @@ pub fn create_component_ui_registry() -> re_viewer_context::ComponentUiRegistry 
     registry.add_singleline_edit_or_view::<GraphType>(edit_view_enum);
     registry.add_singleline_edit_or_view::<InterpolationMode>(edit_view_enum);
     registry.add_singleline_edit_or_view::<LinkAxis>(edit_view_enum);
+    registry.add_singleline_edit_or_view::<TextLogLayout>(edit_view_enum);
     registry.add_singleline_edit_or_view::<PointShading>(edit_view_enum);
     registry.add_singleline_edit_or_view::<PointsDisplay>(edit_view_enum);
     registry.add_singleline_edit_or_view::<TooltipMode>(edit_view_enum);

@@ -88,11 +88,13 @@ impl TextLogQuery<'_> {
                         .map(Into::into)
                 });
                 entries[slot] = Some(Entry {
+                    id: (index.1, instance),
                     entity_path: self.entity_path.clone(),
                     timepoint: timepoint.clone(),
                     body: body.clone(),
                     level,
                     color,
+                    fields: Vec::new(),
                 });
             }
         }

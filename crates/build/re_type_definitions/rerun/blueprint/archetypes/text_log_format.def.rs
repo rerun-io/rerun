@@ -11,9 +11,9 @@ pub struct TextLogFormat {
     #[rerun(optional)]
     pub monospace_body: Option<rerun::blueprint::components::Enabled>,
 
-    /// Whether to show whole messages, wrapped to the width of the view.
+    /// How to lay out the log.
     ///
-    /// Defaults to not being enabled, which shows only the first line of each message.
+    /// Defaults to a table with one line per message.
     #[rerun(optional)]
-    pub wrap_body: Option<rerun::blueprint::components::Enabled>,
+    pub layout: Option<rerun::blueprint::components::TextLogLayout>,
 }

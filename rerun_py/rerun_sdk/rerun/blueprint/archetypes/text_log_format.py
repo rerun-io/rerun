@@ -29,7 +29,10 @@ class TextLogFormat(Archetype):
     NAME: ClassVar[str] = "rerun.blueprint.archetypes.TextLogFormat"
 
     def __init__(
-        self: Any, *, monospace_body: encodings.BoolLike | None = None, wrap_body: encodings.BoolLike | None = None
+        self: Any,
+        *,
+        monospace_body: encodings.BoolLike | None = None,
+        layout: blueprint_components.TextLogLayoutLike | None = None,
     ) -> None:
         """
         Create a new instance of the TextLogFormat archetype.
@@ -40,16 +43,16 @@ class TextLogFormat(Archetype):
             Whether to use a monospace font for the log message body.
 
             Defaults to not being enabled.
-        wrap_body:
-            Whether to show whole messages, wrapped to the width of the view.
+        layout:
+            How to lay out the log.
 
-            Defaults to not being enabled, which shows only the first line of each message.
+            Defaults to a table with one line per message.
 
         """
 
         # You can define your own __init__ function as a member of TextLogFormatExt in text_log_format_ext.py
         with catch_and_log_exceptions(context=self.__class__.__name__):
-            self.__attrs_init__(monospace_body=monospace_body, wrap_body=wrap_body)
+            self.__attrs_init__(monospace_body=monospace_body, layout=layout)
             return
         self.__attrs_clear__()
 
@@ -57,7 +60,7 @@ class TextLogFormat(Archetype):
         """Convenience method for calling `__attrs_init__` with all `None`s."""
         self.__attrs_init__(
             monospace_body=None,
-            wrap_body=None,
+            layout=None,
         )
 
     @classmethod
@@ -73,7 +76,7 @@ class TextLogFormat(Archetype):
         *,
         clear_unset: bool = False,
         monospace_body: encodings.BoolLike | None = None,
-        wrap_body: encodings.BoolLike | None = None,
+        layout: blueprint_components.TextLogLayoutLike | None = None,
     ) -> TextLogFormat:
         """
         Update only some specific fields of a `TextLogFormat`.
@@ -86,10 +89,10 @@ class TextLogFormat(Archetype):
             Whether to use a monospace font for the log message body.
 
             Defaults to not being enabled.
-        wrap_body:
-            Whether to show whole messages, wrapped to the width of the view.
+        layout:
+            How to lay out the log.
 
-            Defaults to not being enabled, which shows only the first line of each message.
+            Defaults to a table with one line per message.
 
         """
 
@@ -97,7 +100,7 @@ class TextLogFormat(Archetype):
         with catch_and_log_exceptions(context=cls.__name__):
             kwargs: dict[str, Any] = {
                 "monospace_body": monospace_body,
-                "wrap_body": wrap_body,
+                "layout": layout,
             }
 
             if clear_unset:
@@ -123,11 +126,11 @@ class TextLogFormat(Archetype):
         )
 
     @staticmethod
-    def descriptor_wrap_body() -> ComponentDescriptor:
+    def descriptor_layout() -> ComponentDescriptor:
         return ComponentDescriptor(
-            "TextLogFormat:wrap_body",
+            "TextLogFormat:layout",
             archetype=TextLogFormat.NAME,
-            component_type=blueprint_components.EnabledBatch._COMPONENT_TYPE,
+            component_type=blueprint_components.TextLogLayoutBatch._COMPONENT_TYPE,
         )
 
     monospace_body: blueprint_components.EnabledBatch | None = field(
@@ -141,14 +144,14 @@ class TextLogFormat(Archetype):
     #
     # (Docstring intentionally commented out to hide this field from the docs)
 
-    wrap_body: blueprint_components.EnabledBatch | None = field(
+    layout: blueprint_components.TextLogLayoutBatch | None = field(
         metadata={"component": True},
         default=None,
-        converter=blueprint_components.EnabledBatch._converter,  # type: ignore[misc]
+        converter=blueprint_components.TextLogLayoutBatch._converter,  # type: ignore[misc]
     )
-    # Whether to show whole messages, wrapped to the width of the view.
+    # How to lay out the log.
     #
-    # Defaults to not being enabled, which shows only the first line of each message.
+    # Defaults to a table with one line per message.
     #
     # (Docstring intentionally commented out to hide this field from the docs)
 

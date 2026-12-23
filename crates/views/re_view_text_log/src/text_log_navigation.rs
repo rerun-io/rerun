@@ -69,6 +69,9 @@ pub struct TextLogNavigationController {
     latest: Option<(TextLogQueryKey, TimeInt)>,
     mode: NavigationMode,
     visible_rows: Option<VisibleRows>,
+
+    /// Stay at the visible rows when the cursor moves.
+    pub ignore_cursor: bool,
 }
 
 pub enum TextLogScroll {
@@ -114,7 +117,7 @@ impl TextLogNavigationController {
 
     /// Explicit cursor/configuration changes retain precedence until the viewport settles.
     fn seeks_cursor(&self, key: TextLogQueryKey, time: TimeInt) -> bool {
-        self.cursor_changed(key, time) || self.mode != NavigationMode::Free
+        !self.ignore_cursor && (self.cursor_changed(key, time) || self.mode != NavigationMode::Free)
     }
 
     pub fn plan(
@@ -157,16 +160,6 @@ impl TextLogNavigationController {
             self.mode = NavigationMode::Recenter;
         }
         self.latest = Some((key, time));
-    }
-
-    /// Whether the view is still scrolling to the cursor.
-    pub fn is_seeking(&self) -> bool {
-        self.mode != NavigationMode::Free
-    }
-
-    /// Scrolls to the cursor again, e.g. because rows above it changed height.
-    pub fn recenter(&mut self) {
-        self.mode = NavigationMode::Recenter;
     }
 
     pub fn scroll(

@@ -32,10 +32,10 @@ pub struct TextLogFormat {
     /// Defaults to not being enabled.
     pub monospace_body: Option<SerializedComponentBatch>,
 
-    /// Whether to show whole messages, wrapped to the width of the view.
+    /// How to lay out the log.
     ///
-    /// Defaults to not being enabled, which shows only the first line of each message.
-    pub wrap_body: Option<SerializedComponentBatch>,
+    /// Defaults to a table with one line per message.
+    pub layout: Option<SerializedComponentBatch>,
 }
 
 impl TextLogFormat {
@@ -53,16 +53,16 @@ impl TextLogFormat {
         (*DESCRIPTOR).clone()
     }
 
-    /// Returns the [`ComponentDescriptor`] for [`Self::wrap_body`].
+    /// Returns the [`ComponentDescriptor`] for [`Self::layout`].
     ///
-    /// The corresponding component is [`crate::blueprint::components::Enabled`].
+    /// The corresponding component is [`crate::blueprint::components::TextLogLayout`].
     #[inline]
-    pub fn descriptor_wrap_body() -> ComponentDescriptor {
+    pub fn descriptor_layout() -> ComponentDescriptor {
         static DESCRIPTOR: std::sync::LazyLock<ComponentDescriptor> =
             std::sync::LazyLock::new(|| ComponentDescriptor {
                 archetype: Some("rerun.blueprint.archetypes.TextLogFormat".into()),
-                component: "TextLogFormat:wrap_body".into(),
-                component_type: Some("rerun.blueprint.components.Enabled".into()),
+                component: "TextLogFormat:layout".into(),
+                component_type: Some("rerun.blueprint.components.TextLogLayout".into()),
             });
         (*DESCRIPTOR).clone()
     }
@@ -78,7 +78,7 @@ static OPTIONAL_COMPONENTS: std::sync::LazyLock<[ComponentDescriptor; 2usize]> =
     std::sync::LazyLock::new(|| {
         [
             TextLogFormat::descriptor_monospace_body(),
-            TextLogFormat::descriptor_wrap_body(),
+            TextLogFormat::descriptor_layout(),
         ]
     });
 
@@ -86,7 +86,7 @@ static ALL_COMPONENTS: std::sync::LazyLock<[ComponentDescriptor; 2usize]> =
     std::sync::LazyLock::new(|| {
         [
             TextLogFormat::descriptor_monospace_body(),
-            TextLogFormat::descriptor_wrap_body(),
+            TextLogFormat::descriptor_layout(),
         ]
     });
 
@@ -143,14 +143,12 @@ impl ::re_types_core::Archetype for TextLogFormat {
             .map(|array| {
                 SerializedComponentBatch::new(array.clone(), Self::descriptor_monospace_body())
             });
-        let wrap_body = arrays_by_descr
-            .get(&Self::descriptor_wrap_body())
-            .map(|array| {
-                SerializedComponentBatch::new(array.clone(), Self::descriptor_wrap_body())
-            });
+        let layout = arrays_by_descr
+            .get(&Self::descriptor_layout())
+            .map(|array| SerializedComponentBatch::new(array.clone(), Self::descriptor_layout()));
         Ok(Self {
             monospace_body,
-            wrap_body,
+            layout,
         })
     }
 }
@@ -159,7 +157,7 @@ impl ::re_types_core::AsComponents for TextLogFormat {
     #[inline]
     fn as_serialized_batches(&self) -> Vec<SerializedComponentBatch> {
         use ::re_types_core::Archetype as _;
-        [self.monospace_body.clone(), self.wrap_body.clone()]
+        [self.monospace_body.clone(), self.layout.clone()]
             .into_iter()
             .flatten()
             .collect()
@@ -174,7 +172,7 @@ impl TextLogFormat {
     pub fn new() -> Self {
         Self {
             monospace_body: None,
-            wrap_body: None,
+            layout: None,
         }
     }
 
@@ -193,9 +191,9 @@ impl TextLogFormat {
                 crate::blueprint::components::Enabled::arrow_empty(),
                 Self::descriptor_monospace_body(),
             )),
-            wrap_body: Some(SerializedComponentBatch::new(
-                crate::blueprint::components::Enabled::arrow_empty(),
-                Self::descriptor_wrap_body(),
+            layout: Some(SerializedComponentBatch::new(
+                crate::blueprint::components::TextLogLayout::arrow_empty(),
+                Self::descriptor_layout(),
             )),
         }
     }
@@ -213,15 +211,15 @@ impl TextLogFormat {
         self
     }
 
-    /// Whether to show whole messages, wrapped to the width of the view.
+    /// How to lay out the log.
     ///
-    /// Defaults to not being enabled, which shows only the first line of each message.
+    /// Defaults to a table with one line per message.
     #[inline]
-    pub fn with_wrap_body(
+    pub fn with_layout(
         mut self,
-        wrap_body: impl Into<crate::blueprint::components::Enabled>,
+        layout: impl Into<crate::blueprint::components::TextLogLayout>,
     ) -> Self {
-        self.wrap_body = try_serialize_field(Self::descriptor_wrap_body(), [wrap_body]);
+        self.layout = try_serialize_field(Self::descriptor_layout(), [layout]);
         self
     }
 }

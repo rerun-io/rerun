@@ -61,6 +61,7 @@ from .sql_filter_expression import SqlFilterExpression, SqlFilterExpressionBatch
 from .table_layout_kind import TableLayoutKind, TableLayoutKindArrayLike, TableLayoutKindBatch, TableLayoutKindLike
 from .tensor_dimension_index_slider import TensorDimensionIndexSlider, TensorDimensionIndexSliderBatch
 from .text_log_column import TextLogColumn, TextLogColumnBatch
+from .text_log_layout import TextLogLayout, TextLogLayoutArrayLike, TextLogLayoutBatch, TextLogLayoutLike
 from .time_int import TimeInt, TimeIntBatch
 from .time_range import TimeRange, TimeRangeBatch
 from .timeline_column import TimelineColumn, TimelineColumnBatch
@@ -221,6 +222,10 @@ __all__ = [
     "TensorDimensionIndexSliderBatch",
     "TextLogColumn",
     "TextLogColumnBatch",
+    "TextLogLayout",
+    "TextLogLayoutArrayLike",
+    "TextLogLayoutBatch",
+    "TextLogLayoutLike",
     "TimeInt",
     "TimeIntBatch",
     "TimeRange",

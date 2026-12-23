@@ -1,11 +1,13 @@
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::ops::Range;
 use std::sync::Arc;
 
-use re_chunk_store::{AbsoluteTimeRange, RangeQuery};
+use arrow::array::Array as _;
+use re_chunk_store::{AbsoluteTimeRange, ChunkTrackingMode, RangeQuery, RowId};
 use re_log_types::{EntityPath, TimeInt, TimePoint, TimelineName};
 use re_sdk_types::archetypes::TextLog;
-use re_sdk_types::blueprint::archetypes::TextLogRows;
+use re_sdk_types::blueprint::archetypes::{TextLogFormat, TextLogRows};
+use re_sdk_types::blueprint::components::TextLogLayout;
 use re_sdk_types::components::{Color, Text, TextLogLevel};
 use re_sdk_types::{Archetype as _, ArrowString, ComponentIdentifier};
 use re_view::{BlueprintResolvedResults, VisualizerInstructionQueryResults};
@@ -27,11 +29,18 @@ use crate::view_class::TextViewState;
 /// Display data for one requested text instance, including times on every retained timeline.
 #[derive(Debug, Clone, re_byte_size::SizeBytes)]
 pub struct Entry {
+    /// Row and instance within that row. Orders messages by when they were logged.
+    pub id: (RowId, usize),
+
     pub entity_path: EntityPath,
     pub timepoint: TimePoint,
     pub color: Option<Color>,
     pub body: ArrowString,
     pub level: Option<ArrowString>,
+
+    /// Names and values of custom data logged in the same row as the text.
+    /// Only filled in for the messages layout.
+    pub fields: Vec<(String, String)>,
 }
 
 /// Progressive navigation and viewport-only display data.
@@ -149,6 +158,81 @@ impl<'a> TextLogSource<'a> {
         }
         .populate(source, rows, entries, discovered);
     }
+
+    /// Adds the custom data that was logged in the same row as each text.
+    fn populate_fields(
+        &self,
+        ctx: &ViewContext<'_>,
+        source: usize,
+        rows: &[IndexedRow],
+        entries: &mut [Option<Entry>],
+    ) {
+        let requested: BTreeMap<_, _> = std::iter::zip(rows, 0..)
+            .filter(|(row, _)| row.source == source && row.instance == 0)
+            .map(|(row, slot)| (row.row_id, slot))
+            .collect();
+        let times = || rows.iter().map(|row| row.time);
+        let (Some(min), Some(max)) = (times().min(), times().max()) else {
+            return;
+        };
+        let text = TextLog::descriptor_text().component;
+        // Chunks that are not loaded yet are already requested by the query for the text.
+        let chunks = ctx
+            .recording()
+            .storage_engine()
+            .store()
+            .range_relevant_chunks(
+                ChunkTrackingMode::Ignore,
+                &RangeQuery::new(self.timeline, AbsoluteTimeRange::new(min, max)),
+                &self.data_result.entity_path,
+                self.instruction.source_component(text),
+            )
+            .chunks;
+        for chunk in chunks {
+            let mut columns: Vec<_> = chunk
+                .components()
+                .values()
+                .filter(|column| column.descriptor.archetype.is_none())
+                .collect();
+            if columns.is_empty() {
+                continue;
+            }
+            columns.sort_by_key(|column| column.descriptor.component);
+            for (row, row_id) in chunk.row_ids().enumerate() {
+                if let Some(entry) = requested
+                    .get(&row_id)
+                    .and_then(|slot: &usize| entries[*slot].as_mut())
+                {
+                    entry.fields = columns
+                        .iter()
+                        .filter(|column| column.list_array.is_valid(row))
+                        .filter_map(|column| {
+                            Some((
+                                column.descriptor.component.to_string(),
+                                format_field(&column.list_array.value(row))?,
+                            ))
+                        })
+                        .collect();
+                }
+            }
+        }
+    }
+}
+
+/// Short text for the value or values of one component, or `None` if there are none.
+fn format_field(values: &dyn arrow::array::Array) -> Option<String> {
+    const MAX_VALUES: usize = 8;
+
+    let options = arrow::util::display::FormatOptions::new();
+    let formatter = arrow::util::display::ArrayFormatter::try_new(values, &options).ok()?;
+    let mut text = (0..values.len().min(MAX_VALUES))
+        .map(|i| formatter.value(i).to_string())
+        .collect::<Vec<_>>()
+        .join(", ");
+    if values.len() > MAX_VALUES {
+        text.push_str(", …");
+    }
+    (!values.is_empty()).then_some(text)
 }
 
 /// A text scene, with everything needed to render it.
@@ -226,6 +310,13 @@ impl VisualizerSystem for TextLogSystem {
 
         Ok(output.with_visualizer_data(Arc::new(entries)))
     }
+}
+
+/// How to lay out the log.
+pub fn text_log_layout(ctx: &ViewContext<'_>) -> Result<TextLogLayout, ViewSystemExecutionError> {
+    Ok(ViewProperty::from_archetype::<TextLogFormat>(ctx)
+        .component_or_empty::<TextLogLayout>(TextLogFormat::descriptor_layout().component)?
+        .unwrap_or_default())
 }
 
 /// The text that shown messages must contain, in ASCII lowercase.
@@ -383,16 +474,15 @@ impl TextLogSystem {
             entries: vec![None; end.saturating_sub(first)],
             ..Default::default()
         };
+        let with_fields =
+            text_log_layout(ctx).is_ok_and(|layout| layout == TextLogLayout::Messages);
         for (offset, rows) in index.resolved_rows(first..end) {
             for (source_id, source) in sources.iter().enumerate() {
-                source.populate(
-                    ctx,
-                    source_id,
-                    rows,
-                    &mut entries.entries[offset - first..offset - first + rows.len()],
-                    output,
-                    discovered,
-                );
+                let entries = &mut entries.entries[offset - first..offset - first + rows.len()];
+                source.populate(ctx, source_id, rows, entries, output, discovered);
+                if with_fields {
+                    source.populate_fields(ctx, source_id, rows, entries);
+                }
             }
         }
         entries

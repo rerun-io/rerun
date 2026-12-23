@@ -98,6 +98,8 @@ mod table_layout_kind;
 mod tensor_dimension_index_slider;
 #[path = "text_log_column.def.rs"]
 mod text_log_column;
+#[path = "text_log_layout.def.rs"]
+mod text_log_layout;
 #[path = "time_int.def.rs"]
 mod time_int;
 #[path = "time_range.def.rs"]
@@ -188,6 +190,7 @@ pub use self::sql_filter_expression::*;
 pub use self::table_layout_kind::*;
 pub use self::tensor_dimension_index_slider::*;
 pub use self::text_log_column::*;
+pub use self::text_log_layout::*;
 pub use self::time_int::*;
 pub use self::time_range::*;
 pub use self::timeline_column::*;
