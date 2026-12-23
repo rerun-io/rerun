@@ -53,6 +53,43 @@ runs:
         which clang
       shell: bash --noprofile --norc -euo pipefail {0}
 
+    # `re_rav1d` (AV1 decoding) has GNU-style `.S` assembly for aarch64 that MSVC's `cl.exe` can't build.
+    # `aws-lc-sys` (TLS) also requires `clang-cl` for aarch64-pc-windows-msvc.
+    # The runner image ships a native ARM64 LLVM; use its full path, so the x64 `clang`
+    # that pixi's default environment installs can't shadow it.
+    - name: Use clang-cl for C code (Windows ARM64)
+      if: ${{ runner.os == 'Windows' && runner.arch == 'ARM64' }}
+      shell: bash --noprofile --norc -euo pipefail {0}
+      run: |
+        clang_cl='C:\Program Files\LLVM\bin\clang-cl.exe'
+        "$clang_cl" --version
+        echo "CC_aarch64_pc_windows_msvc=$clang_cl" >> "$GITHUB_ENV"
+        echo "CXX_aarch64_pc_windows_msvc=$clang_cl" >> "$GITHUB_ENV"
+
+    # pixi has no `win-arm64` environment, so on Windows ARM64 it runs the `win-64` one under x64 emulation.
+    # Its x64 Python would make `rerun_py/pyo3-build.cfg` point pyo3 at x64 Python libraries,
+    # which can't be linked into ARM64 binaries.
+    # Generate a config from the runner's native ARM64 Python instead: `PYO3_CONFIG_FILE` from the
+    # environment takes precedence over the one in `.cargo/config.toml`.
+    - name: Configure pyo3 for native ARM64 Python (Windows ARM64)
+      if: ${{ runner.os == 'Windows' && runner.arch == 'ARM64' }}
+      shell: bash --noprofile --norc -euo pipefail {0}
+      run: |
+        config_file="$RUNNER_TEMP/pyo3-build-arm64.cfg"
+        PYTHONPATH=rerun_pixi_env/src python - "$config_file" <<'EOF'
+        import platform
+        import sys
+        from pathlib import Path
+
+        from rerun_pixi_env.pyo3_config import generate_config_file
+
+        if platform.machine() != "ARM64":
+            sys.exit(f"Expected a native ARM64 Python, got {platform.machine()}: {sys.executable}")
+        generate_config_file(Path(sys.argv[1]))
+        EOF
+        cat "$config_file"
+        echo "PYO3_CONFIG_FILE=$config_file" >> "$GITHUB_ENV"
+
     - name: Set up GCP credentials
       uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
       with:
