@@ -122,6 +122,8 @@ runs:
 
     # Recommended way to install nextest on CI.
     - name: Install latest nextest release
+      # Not on Windows ARM64: nothing there runs nextest, and this version has no Windows ARM64 binary.
+      if: ${{ !(runner.os == 'Windows' && runner.arch == 'ARM64') }}
       uses: taiki-e/install-action@80466ef8efa80486cdfbddf929453a4f3565c791 # v2.62.34
       with:
         tool: nextest@0.9.89
