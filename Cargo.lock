@@ -12714,6 +12714,7 @@ dependencies = [
  "parking_lot",
  "poll-promise",
  "rand 0.9.5",
+ "raw-window-handle",
  "re_agent",
  "re_agent_panel",
  "re_analytics",

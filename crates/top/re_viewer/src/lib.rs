@@ -47,6 +47,8 @@ mod konami;
 mod latency_tracker;
 mod loading_errors;
 #[cfg(target_os = "macos")]
+mod macos_window_color_space;
+#[cfg(target_os = "macos")]
 mod native_menu;
 mod navigation;
 mod prefetch_chunks;
@@ -357,6 +359,9 @@ pub fn customize_eframe_and_setup_renderer(
     cc: &eframe::CreationContext<'_>,
 ) -> Result<(), re_renderer::RenderContextError> {
     re_tracing::profile_function!();
+
+    #[cfg(target_os = "macos")]
+    macos_window_color_space::pin_to_srgb(cc);
 
     if let Some(render_state) = &cc.wgpu_render_state {
         use re_renderer::RenderContext;
