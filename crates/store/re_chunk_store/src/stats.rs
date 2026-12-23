@@ -297,6 +297,9 @@ impl ChunkStore {
     ///
     /// Unlike [`Self::num_physical_static_events_for_component`], this does not only account for the most
     /// recent static chunk, but also for the events that came before it, even if they were overwritten.
+    ///
+    /// Only chunks that were physically inserted are counted: if the store was filled from an RRD
+    /// manifest, overwritten chunks that were never fetched are missing.
     pub fn num_logged_static_events_for_component(
         &self,
         entity_path: &EntityPath,

@@ -430,8 +430,9 @@ impl ChunkStore {
                                 .unwrap_or(0);
 
                             *cur_chunk_id = chunk.id();
-                        } else {
+                        } else if *row_id_max_for_component < cur_row_id_max_for_component {
                             // The new chunk is older than what we already have.
+                            // (If the `RowId`s are equal, it is the same data in another chunk.)
                             num_superseded_events =
                                 chunk.num_events_for_component(*component).unwrap_or(0);
                         }
@@ -1265,6 +1266,37 @@ mod tests {
             store.drop_entity_path(&entity_path);
             assert_eq!(num_logged(&store, points.component), 0);
         }
+
+        Ok(())
+    }
+
+    /// The same rows in another chunk (e.g. an optimized copy of a recording) are not an overwrite.
+    #[test]
+    fn same_static_rows_in_another_chunk_are_not_counted_again() -> anyhow::Result<()> {
+        re_log::setup_logging();
+
+        let entity_path = EntityPath::from("points");
+        let points = MyPoints::descriptor_points();
+        let chunk = Chunk::builder(entity_path.clone())
+            .with_component_batches(
+                RowId::new(),
+                TimePoint::STATIC,
+                [(points.clone(), &[MyPoint::new(1.0, 1.0)] as _)],
+            )
+            .build()?;
+        let copy = chunk.clone_with_id(ChunkId::new());
+
+        let mut store = ChunkStore::new(
+            re_log_types::StoreId::random(re_log_types::StoreKind::Recording, "test_app"),
+            Default::default(),
+        );
+        store.insert_chunk(&Arc::new(chunk))?;
+        store.insert_chunk(&Arc::new(copy))?;
+
+        assert_eq!(
+            store.num_logged_static_events_for_component(&entity_path, points.component),
+            1,
+        );
 
         Ok(())
     }
