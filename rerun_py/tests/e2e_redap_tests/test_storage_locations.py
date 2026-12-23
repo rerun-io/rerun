@@ -33,14 +33,15 @@ def test_storage_location_discovery(
     if stack_id is None:
         return
     by_alias = {location.alias: location for location in locations.locations}
-    assert locations.file_default_alias == f"{stack_id}-upload"
-    assert locations.table_default_alias == f"{stack_id}-upload"
+    region_code = {"eu-west-1": "euw1", "us-west-2": "usw2"}[storage_roles.upload.region]
+    assert locations.file_default_alias == storage_roles.upload.alias
+    assert locations.table_default_alias == storage_roles.upload.alias
     for role, store in (
         ("upload", storage_roles.upload),
         ("scratch", storage_roles.scratch),
         ("archive", storage_roles.archive),
     ):
-        assert store.alias == f"{stack_id}-{role}"
+        assert store.alias == f"aws-{region_code}-{role}"
         by_alias.pop(store.alias)
         assert store.bucket_name == storage_roles.upload.bucket_name
         assert store.region == storage_roles.upload.region
