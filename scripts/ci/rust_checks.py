@@ -248,6 +248,7 @@ def sdk_variations(results: list[Result]) -> None:
 # `cargo deny` gets its targets from `[graph].targets` in `deny.toml` instead.
 sdk_dep_targets = [
     "aarch64-apple-darwin",
+    "aarch64-pc-windows-msvc",
     "wasm32-unknown-unknown",
     "x86_64-apple-darwin",
     "x86_64-pc-windows-gnu",
