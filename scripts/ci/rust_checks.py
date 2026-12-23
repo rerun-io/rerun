@@ -150,6 +150,7 @@ def main() -> None:
         ("docs_slow", docs_slow),
         ("tests", tests),
         ("tests_without_all_features", tests_without_all_features),
+        ("tests_build_only", tests_build_only),
     ]
     check_names = [check[0] for check in checks]
 
@@ -394,6 +395,26 @@ def tests(results: list[Result]) -> None:
 
     # Cargo nextest doesn't support doc tests yet, run those separately.
     results.append(run_cargo("test", f"--all-features{glam_features} --doc", deny_warnings=False))
+
+
+def tests_build_only(results: list[Result]) -> None:
+    """
+    Build all tests like `tests`, but only run the doc tests that don't need a GPU.
+
+    For runners without a software rasterizer, such as Windows ARM64,
+    where the GPU tests can't create a graphics device.
+    """
+    results.extend((
+        # Not `cargo nextest run --no-run`: that still lists the tests by running every binary with `--list`,
+        # and some benchmarks request a graphics device on startup.
+        run_cargo("test", f"--all-targets --all-features{glam_features} --no-run", deny_warnings=False),
+        # The `TestContext` doc test creates a graphics device.
+        run_cargo(
+            "test",
+            f"--all-features{glam_features} --doc --workspace --exclude re_test_context",
+            deny_warnings=False,
+        ),
+    ))
 
 
 def tests_without_all_features(results: list[Result]) -> None:
