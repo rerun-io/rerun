@@ -25,7 +25,7 @@ if TYPE_CHECKING:
     from collections.abc import Callable, Generator, Sequence
     from pathlib import Path
 
-    from rerun.catalog import DatasetEntry, StorageLocation, VersionInfo
+    from rerun.catalog import DatasetEntry, StorageLocation, StorageLocations, VersionInfo
     from syrupy import SnapshotAssertion
 
 # Marker expressions for test profiles. Each profile defines a `-m`-style expression
@@ -72,7 +72,7 @@ def pytest_addoption(parser: pytest.Parser) -> None:
     )
     parser.addoption(
         "--storage-stack-id",
-        help="Check that the server reports the storage locations stack-ctl provisions for this stack id.",
+        help="Check storage prefixes against this stack ID on AWS test stacks.",
     )
     parser.addoption(
         "--cloud",
@@ -281,18 +281,33 @@ class StorageRoles:
     archive: StorageLocation
 
 
+def is_aws_stack(config: pytest.Config) -> bool:
+    profile: str = config.getoption("--profile")
+    cloud: str | None = config.getoption("--cloud")
+    return profile == "dpf-stack" and cloud == "aws"
+
+
 @pytest.fixture(scope="session")
-def storage_roles(catalog_client: CatalogClient) -> StorageRoles:
-    """Skips when the server has no storage locations configured, as Rerun DB without a keychain reports."""
+def storage_locations(catalog_client: CatalogClient, pytestconfig: pytest.Config) -> StorageLocations:
+    """Skips when the server has no keychain, except on AWS stacks, which `stack-ctl` always provisions with one."""
     try:
-        locations = catalog_client.get_storage_locations()
+        return catalog_client.get_storage_locations()
     except RuntimeError as err:
-        if "not configured" in str(err):
+        if "not configured" in str(err) and not is_aws_stack(pytestconfig):
             pytest.skip(f"server has no storage locations: {err}")
         raise
 
+
+@pytest.fixture(scope="session")
+def storage_roles(storage_locations: StorageLocations) -> StorageRoles:
+    """Use the default upload family when a stack exposes multiple sets of roles."""
+    candidates = storage_locations.locations
+    if storage_locations.file_default_alias.endswith("-upload"):
+        prefix = storage_locations.file_default_alias.removesuffix("upload")
+        candidates = [location for location in candidates if location.alias.startswith(prefix)]
+
     def by_suffix(suffix: str) -> StorageLocation:
-        matches = [location for location in locations.locations if location.alias.endswith(suffix)]
+        matches = [location for location in candidates if location.alias.endswith(suffix)]
         assert len(matches) == 1, f"Expected one alias ending in {suffix!r}, found {[loc.alias for loc in matches]}"
         return matches[0]
 

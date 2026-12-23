@@ -5,6 +5,8 @@ from typing import TYPE_CHECKING
 
 import pytest
 
+from .conftest import is_aws_stack
+
 if TYPE_CHECKING:
     from rerun.catalog import CatalogClient
 
@@ -29,24 +31,26 @@ def test_storage_location_discovery(
             assert Path(location.bucket_name).is_dir()
             assert location.prefix is None
 
-    stack_id = request.config.getoption("--storage-stack-id")
-    if stack_id is None:
+    if not is_aws_stack(request.config):
         return
+    stack_id = request.config.getoption("--storage-stack-id")
     by_alias = {location.alias: location for location in locations.locations}
     region_code = {"eu-west-1": "euw1", "us-west-2": "usw2"}[storage_roles.upload.region]
-    assert locations.file_default_alias == storage_roles.upload.alias
     assert locations.table_default_alias == storage_roles.upload.alias
-    for role, store in (
-        ("upload", storage_roles.upload),
-        ("scratch", storage_roles.scratch),
-        ("archive", storage_roles.archive),
+    for family, region in (
+        (f"aws-{region_code}", storage_roles.upload.region),
+        ("gcs-eu", "EU"),
+        ("r2-eu", "auto"),
     ):
-        assert store.alias == f"aws-{region_code}-{role}"
-        by_alias.pop(store.alias)
-        assert store.bucket_name == storage_roles.upload.bucket_name
-        assert store.region == storage_roles.upload.region
-        assert store.prefix == f"{role}/{stack_id}"
-        assert store.read_only == (role == "archive")
+        assert f"{family}-upload" in by_alias, f"missing {family!r} stores, found {sorted(by_alias)}"
+        upload = by_alias[f"{family}-upload"]
+        for role in ("upload", "scratch", "archive"):
+            store = by_alias.pop(f"{family}-{role}")
+            assert store.bucket_name == upload.bucket_name
+            assert store.region == region
+            if stack_id is not None:
+                assert store.prefix == f"stack-ctl/{stack_id}/{role}"
+            assert store.read_only == (role == "archive")
     for region in ("eu-west-1", "us-west-2"):
         store = by_alias.pop(f"ci-fixtures-{region}")
         assert store.region == region

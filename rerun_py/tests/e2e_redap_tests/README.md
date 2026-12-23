@@ -38,9 +38,10 @@ pytest -c rerun_py/pyproject.toml rerun_py/tests/e2e_redap_tests -m "not local_o
 
 Note: When using `--resource-prefix` with remote storage (s3://, gs://, etc.), local-only tests are automatically skipped.
 
-Storage-location tests expect one alias ending in each of `upload`, `scratch`, and `archive`.
-The first two must be writable and `archive` must be read-only; the server default is independent of these roles.
-Cloud CI passes `--storage-stack-id` to check regional AWS aliases (`aws-euw1-<role>` or `aws-usw2-<role>`), per-stack prefixes (`<role>/<stack-id>`), and shared regional fixture stores.
+Storage-location tests expect writable `upload` and `scratch` locations and a read-only `archive`; the server default is independent of these roles.
+On stacks that expose several sets of roles, `storage_roles` picks the family of the default upload location.
+With `--profile dpf-stack --cloud aws`, discovery asserts the exact `stack-ctl` layout: the regional AWS roles (`aws-euw1` or `aws-usw2`), both EU storage providers (`gcs-eu` and `r2-eu`), and the two shared fixture stores.
+Cloud CI also passes `--storage-stack-id`, which additionally verifies the `stack-ctl/<stack-id>/<role>` prefixes.
 
 ## CI
 
