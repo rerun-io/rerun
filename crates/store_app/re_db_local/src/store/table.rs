@@ -277,27 +277,22 @@ impl Table {
     pub async fn create_table_entry(
         id: EntryId,
         name: EntryName,
-        url: &url::Url,
+        lance_table: re_protos::cloud::v1alpha1::ext::LanceTable,
         schema: SchemaRef,
         table_details: TableDetails,
     ) -> Result<Self, super::error::Error> {
-        use re_protos::cloud::v1alpha1::ext::LanceTable;
-
-        if lance::Dataset::open(url.as_str()).await.is_ok() {
+        let url = lance_table.table_url.as_str();
+        if lance::Dataset::open(url).await.is_ok() {
             return Err(super::error::Error::TableStorageAlreadyExists(
-                url.to_string(),
+                url.to_owned(),
             ));
         }
 
         let rb = vec![Ok(RecordBatch::new_empty(Arc::clone(&schema)))];
         let rb = arrow::record_batch::RecordBatchIterator::new(rb.into_iter(), schema);
 
-        let ds = Arc::new(lance::Dataset::write(rb, url.as_str(), None).await?);
+        let ds = Arc::new(lance::Dataset::write(rb, url, None).await?);
         let now = jiff::Timestamp::now();
-        let provider_details = LanceTable {
-            table_url: url.clone(),
-            storage_location: None,
-        };
 
         Ok(Self::new(
             id,
@@ -305,7 +300,7 @@ impl Table {
             TableType::LanceDataset(ds),
             now,
             now,
-            ProviderDetails::LanceTable(provider_details),
+            ProviderDetails::LanceTable(lance_table),
             table_details,
         ))
     }
@@ -315,7 +310,7 @@ impl Table {
     pub async fn create_table_entry(
         _id: EntryId,
         _name: EntryName,
-        _url: &url::Url,
+        _lance_table: re_protos::cloud::v1alpha1::ext::LanceTable,
         _schema: SchemaRef,
         _table_details: TableDetails,
     ) -> Result<Self, super::error::Error> {

@@ -55,6 +55,147 @@ async fn storage_locations_report_the_default_for_every_kind() {
     assert_eq!(response.table_default_alias, default);
 }
 
+#[cfg(all(feature = "lance", not(target_arch = "wasm32")))]
+async fn create_table(
+    handler: &RerunCloudHandler,
+    name: &str,
+    provider_details: Option<ext::LanceTable>,
+    storage_location: Option<&str>,
+) -> tonic::Result<ext::LanceTable> {
+    let request = CreateTableEntryRequest {
+        name: EntryName::new(name).unwrap(),
+        schema: arrow::datatypes::Schema::new_with_metadata(
+            vec![arrow::datatypes::Field::new(
+                "id",
+                arrow::datatypes::DataType::Int64,
+                false,
+            )],
+            Default::default(),
+        ),
+        provider_details: provider_details.map(ProviderDetails::LanceTable),
+        storage_location: storage_location.map(|alias| alias.parse().unwrap()),
+    };
+    let response: CreateTableEntryResponse = handler
+        .create_table_entry(tonic::Request::new(request.try_into().unwrap()))
+        .await?
+        .into_inner()
+        .try_into()
+        .unwrap();
+    match response.table.provider_details {
+        ProviderDetails::LanceTable(table) => Ok(table),
+        ProviderDetails::SystemTable(_) => panic!("expected a Lance table"),
+    }
+}
+
+/// A handler over writable `default` and `scratch` locations and a read-only `archive` one,
+/// each a directory of the returned root.
+#[cfg(all(feature = "lance", not(target_arch = "wasm32")))]
+fn handler_with_table_locations() -> (tempfile::TempDir, std::path::PathBuf, RerunCloudHandler) {
+    let fixture = tempfile::tempdir().unwrap();
+    let root = fixture.path().canonicalize().unwrap();
+    std::fs::create_dir(root.join("archive")).unwrap();
+    let location = |alias: &str| {
+        crate::LocalStorageLocation::new(alias.parse().unwrap(), root.join(alias)).unwrap()
+    };
+    let handler = RerunCloudHandlerBuilder::new_with_storage(
+        re_build_info::cargo_build_info!(),
+        vec![
+            location("default"),
+            location("scratch"),
+            location("archive").read_only(),
+        ],
+    )
+    .build()
+    .unwrap();
+    (fixture, root, handler)
+}
+
+#[cfg(all(feature = "lance", not(target_arch = "wasm32")))]
+#[tokio::test]
+async fn tables_are_created_in_the_requested_or_default_storage_location() {
+    let (_fixture, root, handler) = handler_with_table_locations();
+
+    for (name, requested, alias) in [
+        ("in_default", None, "default"),
+        ("in_scratch", Some("scratch"), "scratch"),
+    ] {
+        let table = create_table(&handler, name, None, requested).await.unwrap();
+
+        assert_eq!(table.storage_location.unwrap().as_str(), alias);
+        let path = table.table_url.to_file_path().unwrap();
+        assert!(path.is_dir());
+        assert_eq!(
+            path.parent().unwrap().canonicalize().unwrap(),
+            root.join(alias).join(crate::storage::TABLES_DIR)
+        );
+    }
+}
+
+#[cfg(all(feature = "lance", not(target_arch = "wasm32")))]
+#[tokio::test]
+async fn tables_are_refused_in_a_read_only_storage_location() {
+    let (_fixture, root, handler) = handler_with_table_locations();
+
+    let refused = create_table(&handler, "in_archive", None, Some("archive"))
+        .await
+        .unwrap_err();
+
+    assert_eq!(refused.code(), tonic::Code::PermissionDenied);
+    assert!(
+        !root
+            .join("archive")
+            .join(crate::storage::TABLES_DIR)
+            .exists()
+    );
+}
+
+#[cfg(all(feature = "lance", not(target_arch = "wasm32")))]
+#[tokio::test]
+async fn tables_are_refused_in_an_unknown_storage_location() {
+    let (_fixture, _root, handler) = handler_with_table_locations();
+
+    let refused = create_table(&handler, "nowhere", None, Some("nowhere"))
+        .await
+        .unwrap_err();
+
+    assert_eq!(refused.code(), tonic::Code::InvalidArgument);
+}
+
+#[cfg(all(feature = "lance", not(target_arch = "wasm32")))]
+#[tokio::test]
+async fn a_table_url_cannot_be_combined_with_a_storage_location() {
+    let (_fixture, root, handler) = handler_with_table_locations();
+    let at_url = ext::LanceTable {
+        table_url: url::Url::from_directory_path(root.join("elsewhere")).unwrap(),
+        storage_location: None,
+    };
+
+    let refused = create_table(&handler, "both", Some(at_url), Some("scratch"))
+        .await
+        .unwrap_err();
+
+    assert_eq!(refused.code(), tonic::Code::InvalidArgument);
+}
+
+/// The alias of a table is the server's to set: one sent along with a table URL is dropped.
+#[cfg(all(feature = "lance", not(target_arch = "wasm32")))]
+#[tokio::test]
+async fn a_table_created_at_a_url_reports_no_storage_location() {
+    let (_fixture, root, handler) = handler_with_table_locations();
+    let table_url = url::Url::from_directory_path(root.join("elsewhere")).unwrap();
+    let claimed = ext::LanceTable {
+        table_url: table_url.clone(),
+        storage_location: Some("archive".parse().unwrap()),
+    };
+
+    let table = create_table(&handler, "at_url", Some(claimed), None)
+        .await
+        .unwrap();
+
+    assert_eq!(table.table_url, table_url);
+    assert_eq!(table.storage_location, None);
+}
+
 #[cfg(not(target_arch = "wasm32"))]
 #[tokio::test]
 async fn registration_selectors_validate_before_expanding_prefixes() {

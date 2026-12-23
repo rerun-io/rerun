@@ -3,7 +3,7 @@ use std::io;
 use std::path::{Path, PathBuf};
 use std::str::FromStr;
 
-use re_protos::cloud::v1alpha1::ext::StorageLocationAlias;
+use re_protos::cloud::v1alpha1::ext::{LanceTable, StorageLocationAlias};
 
 #[derive(Debug, thiserror::Error)]
 pub enum StorageConfigError {
@@ -19,6 +19,9 @@ pub enum StorageConfigError {
     #[error("expected ALIAS=PATH")]
     MissingAssignment,
 }
+
+/// The directory of a storage location that holds tables, next to `__files__`.
+pub const TABLES_DIR: &str = "__tables__";
 
 /// Whether the server may write into a storage directory.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -249,6 +252,26 @@ impl LocalStorageLocations {
             ))),
             Access::ReadWrite => Ok((alias, dir)),
         }
+    }
+
+    /// Where to create a new table: in `alias`, or in the default location when `None`.
+    pub fn new_table(&self, alias: Option<&StorageLocationAlias>) -> tonic::Result<LanceTable> {
+        let (alias, dir) = self.writable(alias)?;
+        // The id avoids collisions, and any sanitization issue with the table name.
+        let table_path = dir
+            .path
+            .join(TABLES_DIR)
+            .join(re_tuid::Tuid::new().to_string());
+        let table_url = url::Url::from_directory_path(table_path).map_err(|_err| {
+            tonic::Status::internal(format!(
+                "Failed to create table directory in {:?}",
+                dir.path
+            ))
+        })?;
+        Ok(LanceTable {
+            table_url,
+            storage_location: Some(alias.clone()),
+        })
     }
 
     /// The location whose directory holds `path`, which must be canonical.

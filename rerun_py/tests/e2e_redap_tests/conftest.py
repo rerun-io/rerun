@@ -403,10 +403,10 @@ class EntryFactory:
         self._created_entries.append(entry)
         return entry
 
-    def create_table(self, name: str, schema: pa.Schema) -> TableEntry:
+    def create_table(self, name: str, schema: pa.Schema, *, _storage_location: str | None = None) -> TableEntry:
         """Create a table with automatic cleanup. Mirrors CatalogClient.create_table()."""
         prefixed_name = self.apply_prefix(name)
-        entry = self._client.create_table(prefixed_name, schema)
+        entry = self._client.create_table(prefixed_name, schema, _storage_location=_storage_location)
         self._created_entries.append(entry)
         return entry
 

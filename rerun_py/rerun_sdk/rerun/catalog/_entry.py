@@ -2619,6 +2619,16 @@ class TableEntry(Entry[TableEntryInternal]):
 
         return self._internal.storage_url
 
+    @property
+    def storage_location(self) -> str | None:
+        """
+        Alias of the storage location that holds the table.
+
+        `None` if the server reports none, as for a table that predates storage locations for tables.
+        """
+
+        return self._internal.storage_location
+
     def arrow_schema(self) -> pa.Schema:
         """Returns the Arrow schema of the table."""
 

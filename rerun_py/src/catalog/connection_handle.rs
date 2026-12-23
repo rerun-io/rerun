@@ -332,10 +332,11 @@ impl PyConnectionHandle {
         py: Python<'_>,
         name: &EntryName,
         schema: SchemaRef,
+        storage_location: Option<StorageLocationAlias>,
     ) -> PyResult<TableEntry> {
         let entry_id = wait_for_future(py, async {
             self.inner
-                .create_table(name.clone(), schema)
+                .create_table(name.clone(), storage_location, schema)
                 .await
                 .map_err(to_py_err)
         })?;

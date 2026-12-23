@@ -254,6 +254,7 @@ async fn preview_table_fixture(preview_columns: &[PreviewColumnSpec]) -> Preview
     let table = client
         .create_table_entry(
             re_log_types::EntryName::new("preview_table").expect("valid entry name"),
+            None,
             schema.clone(),
         )
         .await

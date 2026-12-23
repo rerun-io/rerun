@@ -224,6 +224,7 @@ async fn create_table(
     let table = client
         .create_table_entry(
             re_log_types::EntryName::new(name).expect("Failed to create entry name"),
+            None,
             schema.clone(),
         )
         .await

@@ -485,11 +485,13 @@ class CatalogClient:
                 raise
             return self.get_dataset(name)
 
-    def create_table(self, name: str, schema: pa.Schema) -> TableEntry:
+    # TODO(RR-6355): Make `_storage_location` public.
+    def create_table(self, name: str, schema: pa.Schema, *, _storage_location: str | None = None) -> TableEntry:
         """
         Create and register a new table.
 
-        The server stores the table in its configured writable storage.
+        The server stores the table in its default
+        [storage location](https://rerun.com/docs/manage/storage-locations) for tables, at a path that it chooses.
 
         Parameters
         ----------
@@ -503,10 +505,17 @@ class CatalogClient:
         schema
             The schema of the table to create.
 
+        _storage_location
+            Experimental.
+            Alias of the writable storage location to store the table in, instead of the server default for tables.
+            A server that predates storage locations for tables ignores it.
+            Pointing it to an unsupported location may result in data loss, see the requirements for catalog tables
+            in [S3-compatible object stores](https://rerun.com/docs/rerun-db/object-stores#s3-compatible-object-stores).
+
         """
         from . import TableEntry
 
-        return TableEntry(self._internal.create_table(name, schema))
+        return TableEntry(self._internal.create_table(name, schema, _storage_location))
 
     def do_global_maintenance(self) -> None:
         """Perform maintenance tasks on the whole system."""

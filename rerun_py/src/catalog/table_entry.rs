@@ -33,6 +33,7 @@ pub struct PyTableEntryInternal {
     table_details: TableDetails,
     lazy_provider: Option<Arc<dyn TableProvider + Send>>,
     url: Option<String>,
+    storage_location: Option<String>,
 }
 
 #[pymethods]
@@ -189,6 +190,12 @@ impl PyTableEntryInternal {
         self.url.clone().unwrap_or_default()
     }
 
+    /// Alias of the storage location that holds the table, if the server reports one.
+    #[getter]
+    pub fn storage_location(&self) -> Option<String> {
+        self.storage_location.clone()
+    }
+
     pub fn __str__(&self) -> String {
         format!("TableEntry(url='{}')", self.url.clone().unwrap_or_default())
     }
@@ -216,9 +223,12 @@ impl PyTableEntryInternal {
 
 impl PyTableEntryInternal {
     pub fn new(client: Py<PyCatalogClientInternal>, table_entry: TableEntry) -> Self {
-        let url = match &table_entry.provider_details {
-            ProviderDetails::LanceTable(p) => Some(p.table_url.to_string()),
-            ProviderDetails::SystemTable(_) => None,
+        let (url, storage_location) = match &table_entry.provider_details {
+            ProviderDetails::LanceTable(table) => (
+                Some(table.table_url.to_string()),
+                table.storage_location.as_ref().map(ToString::to_string),
+            ),
+            ProviderDetails::SystemTable(_) => (None, None),
         };
 
         Self {
@@ -227,6 +237,7 @@ impl PyTableEntryInternal {
             table_details: table_entry.table_details,
             lazy_provider: None,
             url,
+            storage_location,
         }
     }
 

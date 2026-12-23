@@ -47,8 +47,6 @@ use re_protos::{
         UpdateEntryResponse, UpdateTableEntryRequest, UpdateTableEntryResponse,
     },
 };
-#[cfg(not(target_arch = "wasm32"))]
-use re_tuid::Tuid;
 use re_types_core::LayerName;
 
 mod chunk_selection;
@@ -2429,23 +2427,25 @@ impl RerunCloudService for RerunCloudHandler {
             _ => {
                 // TODO(RR-6355): Resolve explicit table URLs against the storage locations, so a
                 // table cannot be created inside a read-only one.
-                let details = if let Some(details) = request.provider_details {
-                    details
-                } else {
-                    // Create a directory in the storage directory. We use a tuid to avoid collisions
-                    // and avoid any sanitization issue with the provided table name.
-                    let (_, dir) = self.settings.storage_locations.writable(None)?;
-                    let table_path = dir.path
-                        .join(format!("lance-{}", Tuid::new()));
-                    ProviderDetails::LanceTable(ext::LanceTable {
-                        table_url: url::Url::from_directory_path(table_path).map_err(|_err| {
-                            Status::internal(format!(
-                                "Failed to create table directory in {:?}",
-                                dir.path
-                            ))
-                        })?,
-                        storage_location: None,
-                    })
+                let details = match (request.provider_details, request.storage_location) {
+                    (Some(_), Some(_)) => {
+                        return Err(Status::invalid_argument(
+                            "a table URL and a storage location cannot both be set",
+                        ));
+                    }
+                    (Some(ProviderDetails::LanceTable(table)), None) => {
+                        // Only the server names the storage location of a table.
+                        ProviderDetails::LanceTable(ext::LanceTable {
+                            storage_location: None,
+                            ..table
+                        })
+                    }
+                    (Some(details @ ProviderDetails::SystemTable(_)), None) => details,
+                    (None, storage_location) => ProviderDetails::LanceTable(
+                        self.settings
+                            .storage_locations
+                            .new_table(storage_location.as_ref())?,
+                    ),
                 };
             }
         }
@@ -2463,7 +2463,7 @@ impl RerunCloudService for RerunCloudHandler {
                         self.store
                             .write()
                             .await
-                            .create_table_entry(table_name, &table.table_url, schema)
+                            .create_table_entry(table_name, table, schema)
                             .await?
                     }
                     ProviderDetails::SystemTable(_) => {

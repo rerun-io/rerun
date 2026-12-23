@@ -501,6 +501,7 @@ impl PyCatalogClientInternal {
         py: Python<'_>,
         name: String,
         schema: PyArrowType<Schema>,
+        storage_location: Option<String>,
     ) -> PyResult<Py<PyTableEntryInternal>> {
         let _span = read_trace_context_from_python(py, "CatalogClient.create_table").entered();
         let connection = self_.borrow_mut(py).connection.clone();
@@ -514,7 +515,8 @@ impl PyCatalogClientInternal {
 
         let schema = Arc::new(schema.0);
         let name = EntryName::new(name).map_err(|err| PyValueError::new_err(err.to_string()))?;
-        let table_entry = connection.create_table_entry(py, &name, schema)?;
+        let storage_location = super::dataset_entry::parse_storage_location(storage_location)?;
+        let table_entry = connection.create_table_entry(py, &name, schema, storage_location)?;
 
         Py::new(
             py,

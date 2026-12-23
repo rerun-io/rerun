@@ -23,7 +23,7 @@ If you only want to display an ephemeral table in a running Viewer, see [Bring a
 [`CatalogClient.create_table`](https://ref.rerun.io/docs/python/stable/catalog/#rerun.catalog.CatalogClient.create_table) creates an empty table from an Arrow schema and returns its [`TableEntry`](https://ref.rerun.io/docs/python/stable/catalog/#rerun.catalog.TableEntry).
 In a later session, retrieve the table by name with `get_table`.
 
-The server writes the table to its configured storage.
+The server writes the table to its default [storage location](storage-locations.md) for tables. <!-- TODO(RR-6355): show how to choose the storage location once `create_table(storage_location=)` is public -->
 On Rerun DB Local, the catalog entry does not survive a restart, see [The catalog is in memory](rerun-db-local.md#the-catalog-is-in-memory).
 <!-- TODO(RR-6376): Update this note when local catalog entries survive restarts. https://linear.app/rerun/issue/RR-6376/persist-oss-server-catalog-state-across-restarts -->
 

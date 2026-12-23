@@ -3,16 +3,29 @@
 use arrow::array::RecordBatch;
 use arrow::datatypes::SchemaRef;
 use re_log_types::{EntryId, EntryName};
-use re_protos::cloud::v1alpha1::ext::{TableDetails, TableEntry, TableInsertMode};
+use re_protos::cloud::v1alpha1::ext::{
+    StorageLocationAlias, TableDetails, TableEntry, TableInsertMode,
+};
 use re_redap_client::ApiResult;
 use tokio_stream::Stream;
 
 use crate::CatalogClient;
 
 impl CatalogClient {
-    /// Create a table entry, in storage that the server chooses.
-    pub async fn create_table(&self, name: EntryName, schema: SchemaRef) -> ApiResult<TableEntry> {
-        self.client().await?.create_table_entry(name, schema).await
+    /// Create a table entry.
+    ///
+    /// The server stores the table in `storage_location`, or in its default location for tables
+    /// when `None`.
+    pub async fn create_table(
+        &self,
+        name: EntryName,
+        storage_location: Option<StorageLocationAlias>,
+        schema: SchemaRef,
+    ) -> ApiResult<TableEntry> {
+        self.client()
+            .await?
+            .create_table_entry(name, storage_location, schema)
+            .await
     }
 
     /// Get information on a table entry.

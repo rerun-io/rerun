@@ -42,7 +42,8 @@ In this example, the `recordings` alias points to the `uploads` prefix in the `r
 The `(default)` marker shows which location is used when you write without specifying an alias.
 The `archive` location in this example is read-only: you can read existing data there, but you can't upload new data to it.
 
-In Python, `client.get_storage_locations().locations` lists the locations, and `.file_default_alias` identifies the default for files, such as recordings.
+In Python, `client.get_storage_locations()` returns the same information.
+Its `.locations` lists the locations, `.file_default_alias` identifies the default for files, such as recordings, and `.table_default_alias` the default for [catalog tables](catalog-tables.md).
 
 ## Choose where to write
 
@@ -57,6 +58,10 @@ print(result.storage_location)
 `write_asset()` and `write_blueprint()` also accept a storage location.
 These writes land under `__files__/` in the location, followed by the optional `storage_prefix`.
 `client.stage()` writes the exact key you pass instead.
+
+[`create_table()`](catalog-tables.md#create-a-table) always uses the default location for tables. <!-- TODO(RR-6355): show `create_table(storage_location=)` once it is public -->
+The server chooses the table's path, under `__tables__/` in the location.
+`table.storage_location` reports the alias of the location that holds a table.
 
 ## Use data already in a location
 

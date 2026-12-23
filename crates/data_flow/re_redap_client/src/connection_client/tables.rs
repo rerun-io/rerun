@@ -3,8 +3,8 @@ use arrow::datatypes::SchemaRef;
 use re_log_types::EntryId;
 use re_protos::EntryName;
 use re_protos::cloud::v1alpha1::ext::{
-    CreateTableEntryRequest, ReadTableEntryResponse, TableDetails, TableEntry, TableInsertMode,
-    UpdateTableEntryRequest, UpdateTableEntryResponse,
+    CreateTableEntryRequest, ProviderDetails, ReadTableEntryResponse, StorageLocationAlias,
+    TableDetails, TableEntry, TableInsertMode, UpdateTableEntryRequest, UpdateTableEntryResponse,
 };
 use re_protos::cloud::v1alpha1::{EntryKind, ReadTableEntryRequest, WriteTableRequest};
 use re_protos::external::prost::bytes::Bytes;
@@ -129,11 +129,15 @@ where
             .map_err(|err| ApiError::tonic(&self.origin, err, "/WriteTable"))
     }
 
-    /// Create a table entry, in storage that the server chooses.
+    /// Create a table entry.
+    ///
+    /// The server stores the table in `storage_location`, or in its default location for tables
+    /// when `None`. A server that predates storage locations for tables ignores it.
     #[tracing::instrument(level = "info", skip_all)]
     pub async fn create_table_entry(
         &mut self,
         name: EntryName,
+        storage_location: Option<StorageLocationAlias>,
         schema: SchemaRef,
     ) -> ApiResult<TableEntry> {
         let request = CreateTableEntryRequest {
@@ -141,7 +145,7 @@ where
             schema: schema.as_ref().clone(),
             // TODO(RR-6671): Remove `provider_details` from the request.
             provider_details: None,
-            storage_location: None,
+            storage_location: storage_location.clone(),
         };
 
         let origin = self.origin.clone();
@@ -154,7 +158,8 @@ where
             .map_err(|err| ApiError::tonic(&self.origin, err, "failed to create table"))?
             .into_inner_and_trace_id();
 
-        resp.table
+        let table: TableEntry = resp
+            .table
             .ok_or_else(|| {
                 ApiError::deserialization(
                     &self.origin,
@@ -165,6 +170,25 @@ where
             .try_into()
             .map_err(|err| {
                 ApiError::internal_with_source(&self.origin, trace_id, err, "/CreateTable")
-            })
+            })?;
+
+        if let Some(requested) = storage_location {
+            let reported = match &table.provider_details {
+                ProviderDetails::LanceTable(lance) => lance.storage_location.as_ref(),
+                ProviderDetails::SystemTable(_) => None,
+            };
+            let id = table.details.id;
+            match reported {
+                None => re_log::warn!(
+                    "Created table {id} but could not confirm storage location '{requested}'."
+                ),
+                Some(actual) if actual != &requested => re_log::warn!(
+                    "Created table {id} in storage location '{actual}' instead of '{requested}'."
+                ),
+                Some(_) => {}
+            }
+        }
+
+        Ok(table)
     }
 }

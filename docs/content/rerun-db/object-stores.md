@@ -46,6 +46,9 @@ If you need to move or update a recording, [unregister it and register its repla
   This prevents a staged upload from overwriting an existing object. [S3 conditional writes](https://docs.aws.amazon.com/AmazonS3/latest/userguide/conditional-writes.html)
   Dataset write methods such as `write_segments()` generate a fresh object key for each upload, so collisions are unlikely.
   If you call `client.stage()` directly, choose an unused key.
+- **[Catalog tables](../manage/catalog-tables.md).** The default [storage location](../manage/storage-locations.md) for tables must be writable and S3-compatible: Rerun DB does not create tables in Google Cloud Storage locations. <!-- TODO(RR-6355): state this for any storage location once `create_table(storage_location=)` is public -->
+  The store must honor `If-None-Match: *` on `PutObject` and list objects in lexical key order.
+  Each table commit relies on the header: on a store that ignores it, concurrent writers silently overwrite each other.
 
 | Object Store | Providing access to Rerun DB |
 | --- | --- |

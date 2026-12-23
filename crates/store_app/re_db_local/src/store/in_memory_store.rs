@@ -676,7 +676,7 @@ impl InMemoryStore {
     pub async fn create_table_entry(
         &mut self,
         name: EntryName,
-        url: &url::Url,
+        lance_table: re_protos::cloud::v1alpha1::ext::LanceTable,
         schema: SchemaRef,
     ) -> Result<TableEntry, Error> {
         re_log::debug!(%name, "create_table");
@@ -690,7 +690,7 @@ impl InMemoryStore {
         let table = Table::create_table_entry(
             entry_id,
             name.clone(),
-            url,
+            lance_table,
             schema,
             TableDetails {
                 blueprint_dataset: Some(blueprint_dataset_id),
