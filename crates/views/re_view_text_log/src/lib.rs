@@ -8,6 +8,7 @@ mod text_log_navigation;
 mod text_log_query;
 mod text_log_source;
 mod text_log_span_index;
+mod transcript;
 mod view_class;
 mod visualizer_system;
 

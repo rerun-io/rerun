@@ -22,12 +22,15 @@ use re_viewer_context::{
 use re_viewport_blueprint::ViewProperty;
 
 use crate::text_log_navigation::{TextLogNavigationController, TextLogScroll};
+use crate::transcript::{TranscriptState, toolbar_ui, transcript_ui};
 
 use super::visualizer_system::{TextLogEntries, TextLogSystem};
 
 #[derive(Clone, PartialEq, Eq, Default, re_byte_size::SizeBytes)]
 pub struct TextViewState {
     pub navigation: TextLogNavigationController,
+
+    pub transcript: TranscriptState,
 
     /// Shared discovery labels remain independent of per-view navigation.
     levels: Arc<BTreeSet<TextLogLevel>>,
@@ -205,6 +208,12 @@ Filter message types and toggle column visibility in a selection panel.",
             ..egui::Frame::default()
         }
         .show(ui, |ui| {
+            toolbar_ui(ui, &mut state.transcript, &output);
+            if state.transcript.enabled {
+                transcript_ui(ctx, ui, &mut state.transcript, &output);
+                return;
+            }
+
             re_tracing::profile_scope!("render table");
 
             // The table state lives in egui memory keyed on the parent `Ui`, so it is lost whenever

@@ -254,9 +254,15 @@ impl TextLogSystem {
             });
         let mut index = cached.index.clone();
         let state = ctx.view_state.downcast_ref::<TextViewState>()?;
-        let plan = state
+        let show_transcript = state.transcript.enabled;
+        let mut plan = state
             .navigation
             .plan(key, cached.layout, view_query.latest_at, &index);
+        if show_transcript {
+            // Search and variable message heights need every message, not just the viewport.
+            plan.protected_rows = 0..index.len();
+            plan.next_span = index.next_query(0, index.len());
+        }
         ctx.viewer_ctx
             .store_context
             .memoizer(|cache: &mut TextLogIndexCache| {
@@ -329,7 +335,11 @@ impl TextLogSystem {
 
         // Fill visible rows (plus overscan) that have exact identities; the rest stay
         // placeholders until their span is resolved.
-        let display_rows = plan.display_rows(&index);
+        let display_rows = if show_transcript {
+            0..index.len()
+        } else {
+            plan.display_rows(&index)
+        };
         let mut entries = Self::populate_entries(
             ctx,
             sources,
