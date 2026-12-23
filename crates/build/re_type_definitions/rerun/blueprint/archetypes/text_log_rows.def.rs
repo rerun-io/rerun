@@ -10,4 +10,10 @@ pub struct TextLogRows {
     /// Defaults to showing all logged levels.
     #[rerun(optional)]
     pub filter_by_log_level: Option<Vec<rerun::components::TextLogLevel>>,
+
+    /// Only display messages that contain this text, ignoring ASCII case.
+    ///
+    /// Defaults to showing all messages.
+    #[rerun(optional)]
+    pub filter_by_text: Option<rerun::components::Text>,
 }

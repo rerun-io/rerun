@@ -159,6 +159,16 @@ impl TextLogNavigationController {
         self.latest = Some((key, time));
     }
 
+    /// Whether the view is still scrolling to the cursor.
+    pub fn is_seeking(&self) -> bool {
+        self.mode != NavigationMode::Free
+    }
+
+    /// Scrolls to the cursor again, e.g. because rows above it changed height.
+    pub fn recenter(&mut self) {
+        self.mode = NavigationMode::Recenter;
+    }
+
     pub fn scroll(
         &mut self,
         navigation: &TextLogNavigation,

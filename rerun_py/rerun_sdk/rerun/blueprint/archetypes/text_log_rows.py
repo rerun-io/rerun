@@ -25,7 +25,12 @@ class TextLogRows(Archetype):
 
     NAME: ClassVar[str] = "rerun.blueprint.archetypes.TextLogRows"
 
-    def __init__(self: Any, *, filter_by_log_level: encodings.Utf8ArrayLike | None = None) -> None:
+    def __init__(
+        self: Any,
+        *,
+        filter_by_log_level: encodings.Utf8ArrayLike | None = None,
+        filter_by_text: encodings.Utf8Like | None = None,
+    ) -> None:
         """
         Create a new instance of the TextLogRows archetype.
 
@@ -35,12 +40,16 @@ class TextLogRows(Archetype):
             Log levels to display.
 
             Defaults to showing all logged levels.
+        filter_by_text:
+            Only display messages that contain this text, ignoring ASCII case.
+
+            Defaults to showing all messages.
 
         """
 
         # You can define your own __init__ function as a member of TextLogRowsExt in text_log_rows_ext.py
         with catch_and_log_exceptions(context=self.__class__.__name__):
-            self.__attrs_init__(filter_by_log_level=filter_by_log_level)
+            self.__attrs_init__(filter_by_log_level=filter_by_log_level, filter_by_text=filter_by_text)
             return
         self.__attrs_clear__()
 
@@ -48,6 +57,7 @@ class TextLogRows(Archetype):
         """Convenience method for calling `__attrs_init__` with all `None`s."""
         self.__attrs_init__(
             filter_by_log_level=None,
+            filter_by_text=None,
         )
 
     @classmethod
@@ -63,6 +73,7 @@ class TextLogRows(Archetype):
         *,
         clear_unset: bool = False,
         filter_by_log_level: encodings.Utf8ArrayLike | None = None,
+        filter_by_text: encodings.Utf8Like | None = None,
     ) -> TextLogRows:
         """
         Update only some specific fields of a `TextLogRows`.
@@ -75,6 +86,10 @@ class TextLogRows(Archetype):
             Log levels to display.
 
             Defaults to showing all logged levels.
+        filter_by_text:
+            Only display messages that contain this text, ignoring ASCII case.
+
+            Defaults to showing all messages.
 
         """
 
@@ -82,6 +97,7 @@ class TextLogRows(Archetype):
         with catch_and_log_exceptions(context=cls.__name__):
             kwargs: dict[str, Any] = {
                 "filter_by_log_level": filter_by_log_level,
+                "filter_by_text": filter_by_text,
             }
 
             if clear_unset:
@@ -106,6 +122,14 @@ class TextLogRows(Archetype):
             component_type=components.TextLogLevelBatch._COMPONENT_TYPE,
         )
 
+    @staticmethod
+    def descriptor_filter_by_text() -> ComponentDescriptor:
+        return ComponentDescriptor(
+            "TextLogRows:filter_by_text",
+            archetype=TextLogRows.NAME,
+            component_type=components.TextBatch._COMPONENT_TYPE,
+        )
+
     filter_by_log_level: components.TextLogLevelBatch | None = field(
         metadata={"component": True},
         default=None,
@@ -114,6 +138,17 @@ class TextLogRows(Archetype):
     # Log levels to display.
     #
     # Defaults to showing all logged levels.
+    #
+    # (Docstring intentionally commented out to hide this field from the docs)
+
+    filter_by_text: components.TextBatch | None = field(
+        metadata={"component": True},
+        default=None,
+        converter=components.TextBatch._converter,  # type: ignore[misc]
+    )
+    # Only display messages that contain this text, ignoring ASCII case.
+    #
+    # Defaults to showing all messages.
     #
     # (Docstring intentionally commented out to hide this field from the docs)
 

@@ -28,7 +28,9 @@ class TextLogFormat(Archetype):
 
     NAME: ClassVar[str] = "rerun.blueprint.archetypes.TextLogFormat"
 
-    def __init__(self: Any, *, monospace_body: encodings.BoolLike | None = None) -> None:
+    def __init__(
+        self: Any, *, monospace_body: encodings.BoolLike | None = None, wrap_body: encodings.BoolLike | None = None
+    ) -> None:
         """
         Create a new instance of the TextLogFormat archetype.
 
@@ -38,12 +40,16 @@ class TextLogFormat(Archetype):
             Whether to use a monospace font for the log message body.
 
             Defaults to not being enabled.
+        wrap_body:
+            Whether to show whole messages, wrapped to the width of the view.
+
+            Defaults to not being enabled, which shows only the first line of each message.
 
         """
 
         # You can define your own __init__ function as a member of TextLogFormatExt in text_log_format_ext.py
         with catch_and_log_exceptions(context=self.__class__.__name__):
-            self.__attrs_init__(monospace_body=monospace_body)
+            self.__attrs_init__(monospace_body=monospace_body, wrap_body=wrap_body)
             return
         self.__attrs_clear__()
 
@@ -51,6 +57,7 @@ class TextLogFormat(Archetype):
         """Convenience method for calling `__attrs_init__` with all `None`s."""
         self.__attrs_init__(
             monospace_body=None,
+            wrap_body=None,
         )
 
     @classmethod
@@ -66,6 +73,7 @@ class TextLogFormat(Archetype):
         *,
         clear_unset: bool = False,
         monospace_body: encodings.BoolLike | None = None,
+        wrap_body: encodings.BoolLike | None = None,
     ) -> TextLogFormat:
         """
         Update only some specific fields of a `TextLogFormat`.
@@ -78,6 +86,10 @@ class TextLogFormat(Archetype):
             Whether to use a monospace font for the log message body.
 
             Defaults to not being enabled.
+        wrap_body:
+            Whether to show whole messages, wrapped to the width of the view.
+
+            Defaults to not being enabled, which shows only the first line of each message.
 
         """
 
@@ -85,6 +97,7 @@ class TextLogFormat(Archetype):
         with catch_and_log_exceptions(context=cls.__name__):
             kwargs: dict[str, Any] = {
                 "monospace_body": monospace_body,
+                "wrap_body": wrap_body,
             }
 
             if clear_unset:
@@ -109,6 +122,14 @@ class TextLogFormat(Archetype):
             component_type=blueprint_components.EnabledBatch._COMPONENT_TYPE,
         )
 
+    @staticmethod
+    def descriptor_wrap_body() -> ComponentDescriptor:
+        return ComponentDescriptor(
+            "TextLogFormat:wrap_body",
+            archetype=TextLogFormat.NAME,
+            component_type=blueprint_components.EnabledBatch._COMPONENT_TYPE,
+        )
+
     monospace_body: blueprint_components.EnabledBatch | None = field(
         metadata={"component": True},
         default=None,
@@ -117,6 +138,17 @@ class TextLogFormat(Archetype):
     # Whether to use a monospace font for the log message body.
     #
     # Defaults to not being enabled.
+    #
+    # (Docstring intentionally commented out to hide this field from the docs)
+
+    wrap_body: blueprint_components.EnabledBatch | None = field(
+        metadata={"component": True},
+        default=None,
+        converter=blueprint_components.EnabledBatch._converter,  # type: ignore[misc]
+    )
+    # Whether to show whole messages, wrapped to the width of the view.
+    #
+    # Defaults to not being enabled, which shows only the first line of each message.
     #
     # (Docstring intentionally commented out to hide this field from the docs)
 

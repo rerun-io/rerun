@@ -6272,13 +6272,22 @@ fn generate_archetype_reflection() -> ArchetypeReflectionMap {
                 display_name: "Text log format",
                 deprecation_summary: None,
                 scope: Some("blueprint"),
-                fields: vec![ArchetypeFieldReflection {
-                    name: "monospace_body",
-                    display_name: "Monospace body",
-                    component_type: "rerun.blueprint.components.Enabled".into(),
-                    docstring_md: "Whether to use a monospace font for the log message body.\n\nDefaults to not being enabled.",
-                    flags: ArchetypeFieldFlags::UI_EDITABLE,
-                }],
+                fields: vec![
+                    ArchetypeFieldReflection {
+                        name: "monospace_body",
+                        display_name: "Monospace body",
+                        component_type: "rerun.blueprint.components.Enabled".into(),
+                        docstring_md: "Whether to use a monospace font for the log message body.\n\nDefaults to not being enabled.",
+                        flags: ArchetypeFieldFlags::UI_EDITABLE,
+                    },
+                    ArchetypeFieldReflection {
+                        name: "wrap_body",
+                        display_name: "Wrap body",
+                        component_type: "rerun.blueprint.components.Enabled".into(),
+                        docstring_md: "Whether to show whole messages, wrapped to the width of the view.\n\nDefaults to not being enabled, which shows only the first line of each message.",
+                        flags: ArchetypeFieldFlags::UI_EDITABLE,
+                    },
+                ],
             },
         ),
         (
@@ -6287,13 +6296,22 @@ fn generate_archetype_reflection() -> ArchetypeReflectionMap {
                 display_name: "Text log rows",
                 deprecation_summary: None,
                 scope: Some("blueprint"),
-                fields: vec![ArchetypeFieldReflection {
-                    name: "filter_by_log_level",
-                    display_name: "Filter by log level",
-                    component_type: "rerun.components.TextLogLevel".into(),
-                    docstring_md: "Log levels to display.\n\nDefaults to showing all logged levels.",
-                    flags: ArchetypeFieldFlags::UI_EDITABLE,
-                }],
+                fields: vec![
+                    ArchetypeFieldReflection {
+                        name: "filter_by_log_level",
+                        display_name: "Filter by log level",
+                        component_type: "rerun.components.TextLogLevel".into(),
+                        docstring_md: "Log levels to display.\n\nDefaults to showing all logged levels.",
+                        flags: ArchetypeFieldFlags::UI_EDITABLE,
+                    },
+                    ArchetypeFieldReflection {
+                        name: "filter_by_text",
+                        display_name: "Filter by text",
+                        component_type: "rerun.components.Text".into(),
+                        docstring_md: "Only display messages that contain this text, ignoring ASCII case.\n\nDefaults to showing all messages.",
+                        flags: ArchetypeFieldFlags::UI_EDITABLE,
+                    },
+                ],
             },
         ),
         (

@@ -23,6 +23,11 @@ namespace rerun::blueprint::archetypes {
         /// Defaults to not being enabled.
         std::optional<ComponentBatch> monospace_body;
 
+        /// Whether to show whole messages, wrapped to the width of the view.
+        ///
+        /// Defaults to not being enabled, which shows only the first line of each message.
+        std::optional<ComponentBatch> wrap_body;
+
       public:
         /// The name of the archetype as used in `ComponentDescriptor`s.
         static constexpr const char ArchetypeName[] = "rerun.blueprint.archetypes.TextLogFormat";
@@ -30,6 +35,11 @@ namespace rerun::blueprint::archetypes {
         /// `ComponentDescriptor` for the `monospace_body` field.
         static constexpr auto Descriptor_monospace_body = ComponentDescriptor(
             ArchetypeName, "TextLogFormat:monospace_body",
+            Loggable<rerun::blueprint::components::Enabled>::ComponentType
+        );
+        /// `ComponentDescriptor` for the `wrap_body` field.
+        static constexpr auto Descriptor_wrap_body = ComponentDescriptor(
+            ArchetypeName, "TextLogFormat:wrap_body",
             Loggable<rerun::blueprint::components::Enabled>::ComponentType
         );
 
@@ -60,6 +70,15 @@ namespace rerun::blueprint::archetypes {
             return std::move(*this);
         }
 
+        /// Whether to show whole messages, wrapped to the width of the view.
+        ///
+        /// Defaults to not being enabled, which shows only the first line of each message.
+        TextLogFormat with_wrap_body(const rerun::blueprint::components::Enabled& _wrap_body) && {
+            wrap_body =
+                ComponentBatch::from_loggable(_wrap_body, Descriptor_wrap_body).value_or_throw();
+            return std::move(*this);
+        }
+
         /// Partitions the component data into multiple sub-batches.
         ///
         /// Specifically, this transforms the existing `ComponentBatch` data into `ComponentColumn`s
@@ -69,7 +88,8 @@ namespace rerun::blueprint::archetypes {
         ///
         /// The specified `lengths` must sum to the total length of the component batch.
         Collection<ComponentColumn> columns(const Collection<uint32_t>& lengths_) {
-            return detail::partition_batches({&monospace_body}, lengths_).value_or_throw();
+            return detail::partition_batches({&monospace_body, &wrap_body}, lengths_)
+                .value_or_throw();
         }
 
         /// Partitions the component data into unit-length sub-batches.
@@ -77,7 +97,8 @@ namespace rerun::blueprint::archetypes {
         /// This is semantically similar to calling `columns` with `std::vector<uint32_t>(n, 1)`,
         /// where `n` is automatically guessed.
         Collection<ComponentColumn> columns() {
-            return detail::partition_batches_of_unit_length({&monospace_body}).value_or_throw();
+            return detail::partition_batches_of_unit_length({&monospace_body, &wrap_body})
+                .value_or_throw();
         }
     };
 
@@ -95,7 +116,7 @@ namespace rerun {
         static Result<Collection<ComponentBatch>> as_batches(
             const blueprint::archetypes::TextLogFormat& archetype
         ) {
-            return detail::collect_batches({&archetype.monospace_body});
+            return detail::collect_batches({&archetype.monospace_body, &archetype.wrap_body});
         }
     };
 } // namespace rerun

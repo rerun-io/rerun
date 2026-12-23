@@ -10,4 +10,10 @@ pub struct TextLogFormat {
     /// Defaults to not being enabled.
     #[rerun(optional)]
     pub monospace_body: Option<rerun::blueprint::components::Enabled>,
+
+    /// Whether to show whole messages, wrapped to the width of the view.
+    ///
+    /// Defaults to not being enabled, which shows only the first line of each message.
+    #[rerun(optional)]
+    pub wrap_body: Option<rerun::blueprint::components::Enabled>,
 }

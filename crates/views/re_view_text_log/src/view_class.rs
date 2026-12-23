@@ -5,11 +5,11 @@ use std::sync::Arc;
 use egui::NumExt as _;
 use re_data_ui::item_ui::{self, timeline_button};
 use re_log::ResultExt as _;
-use re_log_types::{TimeInt, TimelineName};
+use re_log_types::{EntityPath, TimeInt, TimelineName};
 use re_sdk_types::blueprint::archetypes::{TextLogColumns, TextLogFormat, TextLogRows};
 use re_sdk_types::blueprint::components::{Enabled, TextLogColumn, TimelineColumn};
 use re_sdk_types::blueprint::encodings as bp_encodings;
-use re_sdk_types::components::TextLogLevel;
+use re_sdk_types::components::{Text, TextLogLevel};
 use re_sdk_types::{View as _, ViewClassIdentifier};
 use re_ui::list_item::LabelContent;
 use re_ui::table::{apply_table_style_fixes, cell_ui, header_ui};
@@ -22,15 +22,18 @@ use re_viewer_context::{
 use re_viewport_blueprint::ViewProperty;
 
 use crate::text_log_navigation::{TextLogNavigationController, TextLogScroll};
-use crate::transcript::{TranscriptState, toolbar_ui, transcript_ui};
+use crate::text_log_row_heights::{RowHeightsKey, TextLogRowHeights};
 
-use super::visualizer_system::{TextLogEntries, TextLogSystem};
+use super::visualizer_system::{TextLogEntries, TextLogSystem, text_filter};
 
-#[derive(Clone, PartialEq, Eq, Default, re_byte_size::SizeBytes)]
+#[derive(Clone, PartialEq, Default, re_byte_size::SizeBytes)]
 pub struct TextViewState {
     pub navigation: TextLogNavigationController,
 
-    pub transcript: TranscriptState,
+    row_heights: TextLogRowHeights,
+
+    /// Whether to show the search field even though there is no text filter.
+    search_open: bool,
 
     /// Shared discovery labels remain independent of per-view navigation.
     levels: Arc<BTreeSet<TextLogLevel>>,
@@ -165,6 +168,56 @@ Filter message types and toggle column visibility in a selection panel.",
         })
     }
 
+    fn extra_title_bar_ui(
+        &self,
+        ctx: &ViewerContext<'_>,
+        ui: &mut egui::Ui,
+        state: &mut dyn ViewState,
+        space_origin: &EntityPath,
+        view_id: ViewId,
+    ) -> Result<(), ViewSystemExecutionError> {
+        let state = state.downcast_mut::<TextViewState>()?;
+        let view_ctx = self.view_context(ctx, view_id, state, space_origin);
+        let property = ViewProperty::from_archetype::<TextLogRows>(&view_ctx);
+        let descriptor = TextLogRows::descriptor_filter_by_text();
+        let saved = property
+            .component_or_empty::<Text>(descriptor.component)?
+            .map(|text| text.to_string())
+            .unwrap_or_default();
+
+        let mut opened = false;
+        if ui
+            .small_icon_button(&re_ui::icons::SEARCH, "Search messages")
+            .clicked()
+        {
+            state.search_open = !state.search_open;
+            opened = state.search_open;
+            if !state.search_open && !saved.is_empty() {
+                property.clear_blueprint_component(ctx, descriptor.clone());
+            }
+        }
+        if state.search_open || !saved.is_empty() {
+            let mut text = saved.clone();
+            let response = ui.add(
+                egui::TextEdit::singleline(&mut text)
+                    .hint_text("Search messages…")
+                    .desired_width(140.0),
+            );
+            if opened {
+                response.request_focus();
+            }
+            if text != saved {
+                state.search_open = true;
+                if text.is_empty() {
+                    property.clear_blueprint_component(ctx, descriptor);
+                } else {
+                    property.save_blueprint_component(ctx, &descriptor, &Text::from(text));
+                }
+            }
+        }
+        Ok(())
+    }
+
     fn ui(
         &self,
         ctx: &ViewerContext<'_>,
@@ -191,6 +244,11 @@ Filter message types and toggle column visibility in a selection panel.",
             &view_ctx,
             TextLogFormat::descriptor_monospace_body().component,
         )?;
+        let wrap_body = **format_property.component_or_fallback::<Enabled>(
+            &view_ctx,
+            TextLogFormat::descriptor_wrap_body().component,
+        )?;
+        let text_filter = text_filter(&view_ctx)?;
         let columns = columns_property.component_array_or_fallback::<TextLogColumn>(
             &view_ctx,
             TextLogColumns::descriptor_text_log_columns().component,
@@ -208,12 +266,6 @@ Filter message types and toggle column visibility in a selection panel.",
             ..egui::Frame::default()
         }
         .show(ui, |ui| {
-            toolbar_ui(ui, &mut state.transcript, &output);
-            if state.transcript.enabled {
-                transcript_ui(ctx, ui, &mut state.transcript, &output);
-                return;
-            }
-
             re_tracing::profile_scope!("render table");
 
             // The table state lives in egui memory keyed on the parent `Ui`, so it is lost whenever
@@ -230,18 +282,30 @@ Filter message types and toggle column visibility in a selection panel.",
                     TextLogScroll::Top(row) => (row, egui::Align::TOP),
                 });
 
+            let mut row_heights = std::mem::take(&mut state.row_heights);
             let view_ctx = self.view_context(ctx, query.view_id, state, query.space_origin);
             let visible_rows = table_ui(
                 &view_ctx,
                 ui,
                 &timeline_columns,
                 &columns,
-                **monospace_body,
+                &BodyFormat {
+                    monospace: **monospace_body,
+                    highlight: text_filter,
+                },
+                wrap_body.then_some(&mut row_heights),
                 &output,
                 scroll_to_row,
             );
+            let heights_changed = wrap_body && row_heights.changed();
+            state.row_heights = row_heights;
+            let was_seeking = state.navigation.is_seeking();
 
-            if state.navigation.rendered(&output.navigation, visible_rows) {
+            let rows_changed = state.navigation.rendered(&output.navigation, visible_rows);
+            if heights_changed && was_seeking {
+                state.navigation.recenter();
+            }
+            if rows_changed || heights_changed {
                 ui.ctx().request_repaint();
             }
         });
@@ -263,7 +327,8 @@ fn table_ui(
     ui: &mut egui::Ui,
     timeline_columns: &[TimelineColumn],
     columns: &[TextLogColumn],
-    monospace_body: bool,
+    body_format: &BodyFormat,
+    mut wrapped_rows: Option<&mut TextLogRowHeights>,
     visualizer_output: &TextLogEntries,
     scroll_to_row: Option<(usize, egui::Align)>,
 ) -> Option<Range<usize>> {
@@ -304,6 +369,16 @@ fn table_ui(
         column_kinds.push(ColumnKind::Kind(col.kind));
     }
 
+    if let Some(row_heights) = &mut wrapped_rows {
+        let body_width = fit_body_column(ui, view_ctx.view_id, &column_kinds, &mut table_columns);
+        row_heights.begin_frame(RowHeightsKey {
+            layout: visualizer_output.navigation.layout,
+            num_rows: visualizer_output.navigation.index.len(),
+            body_width,
+            text_filter_hash: re_log_types::hash::Hash64::hash(&body_format.highlight).hash64(),
+        });
+    }
+
     // Only draw the current time indicator when the active timeline is shown as a column.
     let (global_timeline, global_time) = (*ctx.time_ctrl.timeline_name(), ctx.time_ctrl.time_int());
     let marker_row = global_time
@@ -320,7 +395,8 @@ fn table_ui(
         table_style,
         row_height: tokens.table_row_height(table_style),
         column_kinds: &column_kinds,
-        monospace_body,
+        body_format,
+        wrapped_rows,
         visualizer_output,
         num_rows,
         marker_row,
@@ -347,6 +423,89 @@ fn table_ui(
     delegate.current_visible_rows
 }
 
+struct BodyFormat {
+    monospace: bool,
+
+    /// Text to mark in each message, in ASCII lowercase.
+    highlight: Option<String>,
+}
+
+/// Makes the body column fill what the other columns leave, and returns its width.
+fn fit_body_column(
+    ui: &egui::Ui,
+    view_id: ViewId,
+    column_kinds: &[ColumnKind],
+    columns: &mut [egui_table::Column],
+) -> f32 {
+    const MIN_WIDTH: f32 = 120.0;
+
+    let is_body = |kind: &ColumnKind| {
+        matches!(
+            kind,
+            ColumnKind::Kind(bp_encodings::TextLogColumnKind::Body)
+        )
+    };
+    let table_id = egui_table::TableState::id(ui, egui::IdSalt::new(table_id_salt(view_id)));
+    let table_state = egui_table::TableState::load(ui.ctx(), table_id);
+    let others: f32 = std::iter::zip(column_kinds, columns.iter())
+        .enumerate()
+        .filter(|(_, (kind, _))| !is_body(kind))
+        .map(|(i, (_, column))| {
+            table_state
+                .as_ref()
+                .and_then(|state| state.columns.get(&column.id_for(i)))
+                .map_or(column.current, |state| state.width)
+        })
+        .sum();
+    let width = (ui.available_width() - others).at_least(MIN_WIDTH).floor();
+    for (kind, column) in std::iter::zip(column_kinds, columns) {
+        if is_body(kind) {
+            // A separate id keeps the width that the user gave the unwrapped column.
+            *column = egui_table::Column::new(width)
+                .range(egui::Rangef::point(width))
+                .resizable(false)
+                .id(ui.make_persistent_id("wrapped_body"));
+        }
+    }
+    width
+}
+
+/// `body` with every match of `highlight` marked.
+fn body_layout(
+    ui: &egui::Ui,
+    body: &str,
+    color: Option<egui::Color32>,
+    format: &BodyFormat,
+) -> egui::text::LayoutJob {
+    let style = if format.monospace {
+        egui::TextStyle::Monospace
+    } else {
+        egui::TextStyle::Body
+    };
+    let plain = egui::text::TextFormat {
+        font_id: style.resolve(ui.style()),
+        color: color.unwrap_or_else(|| ui.visuals().text_color()),
+        ..Default::default()
+    };
+    let marked = egui::text::TextFormat {
+        background: ui.visuals().warn_fg_color.gamma_multiply(0.45),
+        ..plain.clone()
+    };
+
+    let mut job = egui::text::LayoutJob::default();
+    let mut rest = 0;
+    if let Some(needle) = &format.highlight {
+        // ASCII lowercasing keeps byte offsets, so matches index straight into `body`.
+        for (start, found) in body.to_ascii_lowercase().match_indices(needle.as_str()) {
+            job.append(&body[rest..start], 0.0, plain.clone());
+            rest = start + found.len();
+            job.append(&body[start..rest], 0.0, marked.clone());
+        }
+    }
+    job.append(&body[rest..], 0.0, plain);
+    job
+}
+
 enum ColumnKind {
     Timeline(TimelineName),
     Kind(bp_encodings::TextLogColumnKind),
@@ -357,7 +516,10 @@ struct TextLogTableDelegate<'a> {
     table_style: TableStyle,
     row_height: f32,
     column_kinds: &'a [ColumnKind],
-    monospace_body: bool,
+    body_format: &'a BodyFormat,
+
+    /// Set when showing whole messages instead of one line per message.
+    wrapped_rows: Option<&'a mut TextLogRowHeights>,
     visualizer_output: &'a TextLogEntries,
     current_visible_rows: Option<Range<usize>>,
     num_rows: u64,
@@ -434,27 +596,35 @@ impl egui_table::TableDelegate for TextLogTableDelegate<'_> {
                     }
                 }
                 ColumnKind::Kind(bp_encodings::TextLogColumnKind::Body) => {
-                    // Rows have a fixed height; show only the first line of multi-line bodies.
                     let body = entry.body.as_str();
+                    let color = entry.color.map(egui::Color32::from);
+                    if let Some(row_heights) = &mut self.wrapped_rows {
+                        let mut job = body_layout(ui, body, color, self.body_format);
+                        job.wrap.max_width = ui.available_width();
+                        let galley = ui.painter().layout_job(job);
+                        let line_height =
+                            galley.rows.first().map_or(0.0, |row| row.rect().height());
+                        let extra = (galley.size().y - line_height).round();
+                        ui.label(galley);
+                        if row_heights.set_extra(cell.row_nr, extra) {
+                            // The row was laid out with the wrong height, so don't show this pass.
+                            ui.ctx().request_discard("Text log row height changed");
+                        }
+                        return;
+                    }
+
+                    // Rows have a fixed height; show only the first line of multi-line bodies.
                     let (first_line, truncated) = match body.split_once('\n') {
                         Some((first_line, _)) => (first_line, true),
                         None => (body, false),
                     };
 
-                    let mut text = if truncated {
-                        egui::RichText::new(format!("{first_line} …"))
+                    let response = if truncated {
+                        let line = format!("{first_line} …");
+                        ui.label(body_layout(ui, &line, color, self.body_format))
                     } else {
-                        egui::RichText::new(first_line)
+                        ui.label(body_layout(ui, first_line, color, self.body_format))
                     };
-
-                    if self.monospace_body {
-                        text = text.monospace();
-                    }
-                    if let Some(color) = entry.color {
-                        text = text.color(color);
-                    }
-
-                    let response = ui.label(text);
                     self.view_ctx.show_view_tooltip_for(&response, || {
                         response.clone().on_hover_text(body);
                     });
@@ -483,6 +653,14 @@ impl egui_table::TableDelegate for TextLogTableDelegate<'_> {
 
             ui.painter().hline(ui.max_rect().x_range(), y, stroke);
         }
+    }
+
+    fn row_top_offset(&self, _ctx: &egui::Context, _table_id: egui::Id, row_nr: u64) -> f32 {
+        row_nr as f32 * self.row_height
+            + self
+                .wrapped_rows
+                .as_ref()
+                .map_or(0.0, |rows| rows.extra_above(row_nr))
     }
 
     fn default_row_height(&self) -> f32 {

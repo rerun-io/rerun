@@ -11,6 +11,9 @@ namespace rerun::blueprint::archetypes {
         archetype.filter_by_log_level =
             ComponentBatch::empty<rerun::components::TextLogLevel>(Descriptor_filter_by_log_level)
                 .value_or_throw();
+        archetype.filter_by_text =
+            ComponentBatch::empty<rerun::components::Text>(Descriptor_filter_by_text)
+                .value_or_throw();
         return archetype;
     }
 } // namespace rerun::blueprint::archetypes

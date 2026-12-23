@@ -11,6 +11,9 @@ namespace rerun::blueprint::archetypes {
         archetype.monospace_body =
             ComponentBatch::empty<rerun::blueprint::components::Enabled>(Descriptor_monospace_body)
                 .value_or_throw();
+        archetype.wrap_body =
+            ComponentBatch::empty<rerun::blueprint::components::Enabled>(Descriptor_wrap_body)
+                .value_or_throw();
         return archetype;
     }
 } // namespace rerun::blueprint::archetypes

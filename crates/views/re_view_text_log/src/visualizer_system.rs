@@ -205,6 +205,8 @@ impl VisualizerSystem for TextLogSystem {
                     .collect::<BTreeSet<_>>()
             });
 
+        let text_filter = text_filter(ctx)?;
+
         let sources: Vec<_> = view_query
             .iter_visualizer_instruction_for(Self::identifier())
             .map(|(data_result, instruction)| TextLogSource {
@@ -213,11 +215,25 @@ impl VisualizerSystem for TextLogSystem {
                 timeline: view_query.timeline,
             })
             .collect();
-        let entries =
-            Self::execute_progressive(ctx, view_query, &sources, filter.as_ref(), &output)?;
+        let entries = Self::execute_progressive(
+            ctx,
+            view_query,
+            &sources,
+            filter.as_ref(),
+            text_filter.as_deref(),
+            &output,
+        )?;
 
         Ok(output.with_visualizer_data(Arc::new(entries)))
     }
+}
+
+/// The text that shown messages must contain, in ASCII lowercase.
+pub fn text_filter(ctx: &ViewContext<'_>) -> Result<Option<String>, ViewSystemExecutionError> {
+    Ok(ViewProperty::from_archetype::<TextLogRows>(ctx)
+        .component_or_empty::<Text>(TextLogRows::descriptor_filter_by_text().component)?
+        .map(|text| text.to_ascii_lowercase())
+        .filter(|text| !text.is_empty()))
 }
 
 impl TextLogSystem {
@@ -226,10 +242,11 @@ impl TextLogSystem {
         view_query: &ViewQuery<'_>,
         sources: &[TextLogSource<'_>],
         filter: Option<&BTreeSet<ArrowString>>,
+        text_filter: Option<&str>,
         output: &VisualizerExecutionOutput,
     ) -> Result<TextLogEntries, ViewSystemExecutionError> {
         // Identify the shared navigation index: views with the same timeline, filter and instruction mappings reuse one index.
-        let key = TextLogQueryKey::new(view_query.timeline, filter, sources);
+        let key = TextLogQueryKey::new(view_query.timeline, filter, text_filter, sources);
         let source_keys: Vec<_> = sources
             .iter()
             .map(|source| TextLogSourceKey {
@@ -254,15 +271,9 @@ impl TextLogSystem {
             });
         let mut index = cached.index.clone();
         let state = ctx.view_state.downcast_ref::<TextViewState>()?;
-        let show_transcript = state.transcript.enabled;
-        let mut plan = state
+        let plan = state
             .navigation
             .plan(key, cached.layout, view_query.latest_at, &index);
-        if show_transcript {
-            // Search and variable message heights need every message, not just the viewport.
-            plan.protected_rows = 0..index.len();
-            plan.next_span = index.next_query(0, index.len());
-        }
         ctx.viewer_ctx
             .store_context
             .memoizer(|cache: &mut TextLogIndexCache| {
@@ -310,6 +321,7 @@ impl TextLogSystem {
                     source_id,
                     view_query.timeline,
                     filter,
+                    text_filter,
                     texts.chunks(),
                     levels.chunks(),
                     &mut discovered_levels,
@@ -335,11 +347,7 @@ impl TextLogSystem {
 
         // Fill visible rows (plus overscan) that have exact identities; the rest stay
         // placeholders until their span is resolved.
-        let display_rows = if show_transcript {
-            0..index.len()
-        } else {
-            plan.display_rows(&index)
-        };
+        let display_rows = plan.display_rows(&index);
         let mut entries = Self::populate_entries(
             ctx,
             sources,
@@ -349,7 +357,7 @@ impl TextLogSystem {
             &mut discovered_levels,
         );
         // Level-filter choices accumulate across frames, since each frame only sees part of the data.
-        let level_key = TextLogQueryKey::new(view_query.timeline, None, sources);
+        let level_key = TextLogQueryKey::new(view_query.timeline, None, None, sources);
         entries.levels = ctx
             .viewer_ctx
             .store_context

@@ -31,6 +31,11 @@ pub struct TextLogRows {
     ///
     /// Defaults to showing all logged levels.
     pub filter_by_log_level: Option<SerializedComponentBatch>,
+
+    /// Only display messages that contain this text, ignoring ASCII case.
+    ///
+    /// Defaults to showing all messages.
+    pub filter_by_text: Option<SerializedComponentBatch>,
 }
 
 impl TextLogRows {
@@ -47,6 +52,20 @@ impl TextLogRows {
             });
         (*DESCRIPTOR).clone()
     }
+
+    /// Returns the [`ComponentDescriptor`] for [`Self::filter_by_text`].
+    ///
+    /// The corresponding component is [`crate::components::Text`].
+    #[inline]
+    pub fn descriptor_filter_by_text() -> ComponentDescriptor {
+        static DESCRIPTOR: std::sync::LazyLock<ComponentDescriptor> =
+            std::sync::LazyLock::new(|| ComponentDescriptor {
+                archetype: Some("rerun.blueprint.archetypes.TextLogRows".into()),
+                component: "TextLogRows:filter_by_text".into(),
+                component_type: Some("rerun.components.Text".into()),
+            });
+        (*DESCRIPTOR).clone()
+    }
 }
 
 static REQUIRED_COMPONENTS: std::sync::LazyLock<[ComponentDescriptor; 0usize]> =
@@ -55,15 +74,25 @@ static REQUIRED_COMPONENTS: std::sync::LazyLock<[ComponentDescriptor; 0usize]> =
 static RECOMMENDED_COMPONENTS: std::sync::LazyLock<[ComponentDescriptor; 0usize]> =
     std::sync::LazyLock::new(|| []);
 
-static OPTIONAL_COMPONENTS: std::sync::LazyLock<[ComponentDescriptor; 1usize]> =
-    std::sync::LazyLock::new(|| [TextLogRows::descriptor_filter_by_log_level()]);
+static OPTIONAL_COMPONENTS: std::sync::LazyLock<[ComponentDescriptor; 2usize]> =
+    std::sync::LazyLock::new(|| {
+        [
+            TextLogRows::descriptor_filter_by_log_level(),
+            TextLogRows::descriptor_filter_by_text(),
+        ]
+    });
 
-static ALL_COMPONENTS: std::sync::LazyLock<[ComponentDescriptor; 1usize]> =
-    std::sync::LazyLock::new(|| [TextLogRows::descriptor_filter_by_log_level()]);
+static ALL_COMPONENTS: std::sync::LazyLock<[ComponentDescriptor; 2usize]> =
+    std::sync::LazyLock::new(|| {
+        [
+            TextLogRows::descriptor_filter_by_log_level(),
+            TextLogRows::descriptor_filter_by_text(),
+        ]
+    });
 
 impl TextLogRows {
-    /// The total number of components in the archetype: 0 required, 0 recommended, 1 optional
-    pub const NUM_COMPONENTS: usize = 1usize;
+    /// The total number of components in the archetype: 0 required, 0 recommended, 2 optional
+    pub const NUM_COMPONENTS: usize = 2usize;
 }
 
 impl ::re_types_core::Archetype for TextLogRows {
@@ -114,8 +143,14 @@ impl ::re_types_core::Archetype for TextLogRows {
             .map(|array| {
                 SerializedComponentBatch::new(array.clone(), Self::descriptor_filter_by_log_level())
             });
+        let filter_by_text = arrays_by_descr
+            .get(&Self::descriptor_filter_by_text())
+            .map(|array| {
+                SerializedComponentBatch::new(array.clone(), Self::descriptor_filter_by_text())
+            });
         Ok(Self {
             filter_by_log_level,
+            filter_by_text,
         })
     }
 }
@@ -124,9 +159,13 @@ impl ::re_types_core::AsComponents for TextLogRows {
     #[inline]
     fn as_serialized_batches(&self) -> Vec<SerializedComponentBatch> {
         use ::re_types_core::Archetype as _;
-        std::iter::once(self.filter_by_log_level.clone())
-            .flatten()
-            .collect()
+        [
+            self.filter_by_log_level.clone(),
+            self.filter_by_text.clone(),
+        ]
+        .into_iter()
+        .flatten()
+        .collect()
     }
 }
 
@@ -138,6 +177,7 @@ impl TextLogRows {
     pub fn new() -> Self {
         Self {
             filter_by_log_level: None,
+            filter_by_text: None,
         }
     }
 
@@ -156,6 +196,10 @@ impl TextLogRows {
                 crate::components::TextLogLevel::arrow_empty(),
                 Self::descriptor_filter_by_log_level(),
             )),
+            filter_by_text: Some(SerializedComponentBatch::new(
+                crate::components::Text::arrow_empty(),
+                Self::descriptor_filter_by_text(),
+            )),
         }
     }
 
@@ -169,6 +213,19 @@ impl TextLogRows {
     ) -> Self {
         self.filter_by_log_level =
             try_serialize_field(Self::descriptor_filter_by_log_level(), filter_by_log_level);
+        self
+    }
+
+    /// Only display messages that contain this text, ignoring ASCII case.
+    ///
+    /// Defaults to showing all messages.
+    #[inline]
+    pub fn with_filter_by_text(
+        mut self,
+        filter_by_text: impl Into<crate::components::Text>,
+    ) -> Self {
+        self.filter_by_text =
+            try_serialize_field(Self::descriptor_filter_by_text(), [filter_by_text]);
         self
     }
 }

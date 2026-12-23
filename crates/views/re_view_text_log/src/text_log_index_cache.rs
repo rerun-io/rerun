@@ -1,4 +1,4 @@
-use std::collections::{BTreeSet, HashMap};
+use std::collections::{BTreeSet, HashMap, HashSet};
 use std::sync::Arc;
 
 use re_chunk_store::{ChunkDeletionReason, ChunkStoreDiff, ChunkStoreEvent, RowId};
@@ -27,6 +27,7 @@ impl TextLogQueryKey {
     pub fn new(
         timeline: TimelineName,
         filter: Option<&BTreeSet<ArrowString>>,
+        text_filter: Option<&str>,
         sources: &[TextLogSource<'_>],
     ) -> Self {
         use std::hash::{BuildHasher as _, Hash as _, Hasher as _};
@@ -34,6 +35,7 @@ impl TextLogQueryKey {
         let mut hasher = re_log_types::hash::HASH_RANDOM_STATE.build_hasher();
         std::hash::Hash::hash(&timeline, &mut hasher);
         filter.hash(&mut hasher);
+        text_filter.hash(&mut hasher);
 
         for source in sources {
             let instruction = source.instruction;
@@ -93,11 +95,14 @@ impl TextLogIndex {
         source: usize,
         timeline: TimelineName,
         filter: Option<&BTreeSet<ArrowString>>,
+        text_filter: Option<&str>,
         texts: &ChunksWithComponent<'_>,
         levels: &ChunksWithComponent<'_>,
         discovered: &mut BTreeSet<TextLogLevel>,
     ) {
         re_tracing::profile_function!();
+
+        let matching = text_filter.map(|needle| matching_texts(timeline, texts, needle));
 
         for row in text_levels(timeline, texts, levels) {
             collect_levels(discovered, row.num_instances, row.levels.as_deref());
@@ -111,6 +116,12 @@ impl TextLogIndex {
                 {
                     continue;
                 }
+                if matching
+                    .as_ref()
+                    .is_some_and(|matching| !matching.contains(&(row.time, row.row_id, instance)))
+                {
+                    continue;
+                }
                 self.rows.push(IndexedRow {
                     time: row.time,
                     source,
@@ -120,6 +131,28 @@ impl TextLogIndex {
             }
         }
     }
+}
+
+/// The text instances that contain `needle`, which must be ASCII lowercase.
+fn matching_texts(
+    timeline: TimelineName,
+    texts: &ChunksWithComponent<'_>,
+    needle: &str,
+) -> HashSet<(TimeInt, RowId, usize)> {
+    let mut matching = HashSet::default();
+    for chunk in texts.iter().filter(|chunk| !chunk.chunk.is_static()) {
+        for ((time, row_id), bodies) in std::iter::zip(
+            chunk.iter_component_indices(timeline),
+            chunk.iter_slices::<String>(),
+        ) {
+            for (instance, body) in bodies.iter().enumerate() {
+                if body.to_ascii_lowercase().contains(needle) {
+                    matching.insert((time, row_id, instance));
+                }
+            }
+        }
+    }
+    matching
 }
 
 /// Snapshot returned by [`TextLogIndexCache`] to plan navigation and query unresolved spans
@@ -545,6 +578,7 @@ mod tests {
         index.append(
             source,
             TimelineName::log_tick(),
+            None,
             None,
             &texts,
             &levels,

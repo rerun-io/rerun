@@ -7,6 +7,7 @@
 #include "../../collection.hpp"
 #include "../../component_batch.hpp"
 #include "../../component_column.hpp"
+#include "../../components/text.hpp"
 #include "../../components/text_log_level.hpp"
 #include "../../result.hpp"
 
@@ -23,6 +24,11 @@ namespace rerun::blueprint::archetypes {
         /// Defaults to showing all logged levels.
         std::optional<ComponentBatch> filter_by_log_level;
 
+        /// Only display messages that contain this text, ignoring ASCII case.
+        ///
+        /// Defaults to showing all messages.
+        std::optional<ComponentBatch> filter_by_text;
+
       public:
         /// The name of the archetype as used in `ComponentDescriptor`s.
         static constexpr const char ArchetypeName[] = "rerun.blueprint.archetypes.TextLogRows";
@@ -31,6 +37,11 @@ namespace rerun::blueprint::archetypes {
         static constexpr auto Descriptor_filter_by_log_level = ComponentDescriptor(
             ArchetypeName, "TextLogRows:filter_by_log_level",
             Loggable<rerun::components::TextLogLevel>::ComponentType
+        );
+        /// `ComponentDescriptor` for the `filter_by_text` field.
+        static constexpr auto Descriptor_filter_by_text = ComponentDescriptor(
+            ArchetypeName, "TextLogRows:filter_by_text",
+            Loggable<rerun::components::Text>::ComponentType
         );
 
       public:
@@ -60,6 +71,16 @@ namespace rerun::blueprint::archetypes {
             return std::move(*this);
         }
 
+        /// Only display messages that contain this text, ignoring ASCII case.
+        ///
+        /// Defaults to showing all messages.
+        TextLogRows with_filter_by_text(const rerun::components::Text& _filter_by_text) && {
+            filter_by_text =
+                ComponentBatch::from_loggable(_filter_by_text, Descriptor_filter_by_text)
+                    .value_or_throw();
+            return std::move(*this);
+        }
+
         /// Partitions the component data into multiple sub-batches.
         ///
         /// Specifically, this transforms the existing `ComponentBatch` data into `ComponentColumn`s
@@ -69,7 +90,8 @@ namespace rerun::blueprint::archetypes {
         ///
         /// The specified `lengths` must sum to the total length of the component batch.
         Collection<ComponentColumn> columns(const Collection<uint32_t>& lengths_) {
-            return detail::partition_batches({&filter_by_log_level}, lengths_).value_or_throw();
+            return detail::partition_batches({&filter_by_log_level, &filter_by_text}, lengths_)
+                .value_or_throw();
         }
 
         /// Partitions the component data into unit-length sub-batches.
@@ -77,7 +99,7 @@ namespace rerun::blueprint::archetypes {
         /// This is semantically similar to calling `columns` with `std::vector<uint32_t>(n, 1)`,
         /// where `n` is automatically guessed.
         Collection<ComponentColumn> columns() {
-            return detail::partition_batches_of_unit_length({&filter_by_log_level})
+            return detail::partition_batches_of_unit_length({&filter_by_log_level, &filter_by_text})
                 .value_or_throw();
         }
     };
@@ -96,7 +118,9 @@ namespace rerun {
         static Result<Collection<ComponentBatch>> as_batches(
             const blueprint::archetypes::TextLogRows& archetype
         ) {
-            return detail::collect_batches({&archetype.filter_by_log_level});
+            return detail::collect_batches(
+                {&archetype.filter_by_log_level, &archetype.filter_by_text}
+            );
         }
     };
 } // namespace rerun

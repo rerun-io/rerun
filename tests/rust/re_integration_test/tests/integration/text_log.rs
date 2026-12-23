@@ -247,3 +247,21 @@ async fn shared_index_keeps_two_rendered_viewports_independent() {
             .all(|region| messages(h, region).contains(&"message 150".to_owned()))
     });
 }
+
+#[tokio::test]
+async fn searching_from_the_title_bar_filters_rows() {
+    let mut harness = harness(0..20, 5);
+    harness.step_until("rows", |h| h.query_by_label("message 5").is_some());
+
+    harness.get_by_label("Search messages").click();
+    harness.run();
+    // Opening the search focuses its field.
+    harness.event(egui::Event::Text("SAGE 17".to_owned()));
+    harness.step_until("only the match", |h| {
+        h.query_by_label("message 17").is_some() && h.query_by_label("message 5").is_none()
+    });
+
+    // Closing the search shows everything again.
+    harness.get_by_label("Search messages").click();
+    harness.step_until("all rows", |h| h.query_by_label("message 5").is_some());
+}
