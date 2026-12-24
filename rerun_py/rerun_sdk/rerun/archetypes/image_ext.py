@@ -246,12 +246,13 @@ class ImageExt:
                 _send_warning_or_raise(f"Expected 1, 3, or 4 channels; got {channels}")
         else:
             try:
+                color_model = ColorModel.auto(color_model)
                 num_expected_channels = channel_count_from_color_model[str(color_model).lower()]
                 if channels != num_expected_channels:
                     _send_warning_or_raise(
                         f"Expected {num_expected_channels} channels for {color_model}; got {channels} channels",
                     )
-            except KeyError:
+            except (KeyError, ValueError):
                 _send_warning_or_raise(f"Unknown ColorModel: '{color_model}'")
 
         try:
