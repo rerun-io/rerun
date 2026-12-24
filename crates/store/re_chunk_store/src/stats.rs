@@ -293,6 +293,28 @@ impl ChunkStore {
             .unwrap_or(0)
     }
 
+    /// Returns how many times a specific component of an entity was logged as static.
+    ///
+    /// Unlike [`Self::num_physical_static_events_for_component`], this does not only account for the most
+    /// recent static chunk, but also for the events that came before it, even if they were overwritten.
+    ///
+    /// Only chunks that were physically inserted are counted: if the store was filled from an RRD
+    /// manifest, overwritten chunks that were never fetched are missing.
+    pub fn num_logged_static_events_for_component(
+        &self,
+        entity_path: &EntityPath,
+        component: ComponentIdentifier,
+    ) -> u64 {
+        let num_superseded = self
+            .num_superseded_static_events_per_entity
+            .get(entity_path)
+            .and_then(|per_component| per_component.get(&component))
+            .copied()
+            .unwrap_or(0);
+
+        num_superseded + self.num_physical_static_events_for_component(entity_path, component)
+    }
+
     /// Returns the number of physical temporal events logged for an entity for a specific component on a given timeline.
     ///
     /// I.e. this only accounts for chunks that are physically loaded in memory.
@@ -356,6 +378,7 @@ impl SizeBytes for ChunkStore {
         let Self {
             physical_chunks_per_chunk_id,
             static_chunk_ids_per_entity,
+            num_superseded_static_events_per_entity,
             temporal_chunk_ids_per_entity,
             temporal_chunk_ids_per_entity_per_component,
             id,
@@ -393,6 +416,7 @@ impl SizeBytes for ChunkStore {
                 profile_scope!("static_chunk_ids_per_entity");
                 static_chunk_ids_per_entity.heap_size_bytes()
             }
+            + num_superseded_static_events_per_entity.heap_size_bytes()
             + {
                 if include_slow_things {
                     profile_scope!("temporal_chunk_ids_per_entity");

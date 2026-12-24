@@ -1824,6 +1824,61 @@ mod tests {
         harness.snapshot("selection_panel_component_static_overwrite");
     }
 
+    /// Static overwrites must be reported even if the previous values were stored in other chunks.
+    ///
+    /// The SDK starts a new chunk whenever the set of logged components changes, e.g. when only the
+    /// last call also logs colors. See #11271.
+    #[test]
+    fn selection_panel_component_static_overwrite_across_chunks() {
+        let mut test_context = get_test_context();
+
+        let entity_path = EntityPath::from("static");
+
+        // Every call to `log_entity` creates a separate chunk.
+        test_context.log_entity(entity_path.clone(), |builder| {
+            builder
+                .with_archetype(
+                    RowId::new(),
+                    TimePoint::STATIC,
+                    &archetypes::Points2D::new([(0., 0.), (1., 1.)]),
+                )
+                .with_archetype(
+                    RowId::new(),
+                    TimePoint::STATIC,
+                    &archetypes::Points2D::new([(2., 2.), (3., 3.)]),
+                )
+        });
+        test_context.log_entity(entity_path.clone(), |builder| {
+            builder.with_archetype(
+                RowId::new(),
+                TimePoint::STATIC,
+                &archetypes::Points2D::new([(4., 4.), (5., 5.)]).with_colors([0xFF0000FF]),
+            )
+        });
+
+        test_context
+            .selection_state
+            .lock()
+            .set_selection(Item::ComponentPath(re_log_types::ComponentPath {
+                entity_path,
+                component: archetypes::Points2D::descriptor_positions().component,
+            }));
+
+        let viewport_blueprint = ViewportBlueprint::from_db(
+            test_context.active_blueprint(),
+            &LatestAtQuery::latest(blueprint_timeline()),
+        );
+
+        let mut harness = test_context
+            .setup_kittest_for_rendering_ui([400.0, 350.0])
+            .build_ui(|ui| {
+                selection_panel_ui(&test_context, &viewport_blueprint, ui);
+            });
+
+        harness.run();
+        harness.get_by_label_contains("Logged 3 times as static");
+    }
+
     /// Snapshot test for the selection panel when a static named transform component that was
     /// logged multiple times is selected.
     ///
