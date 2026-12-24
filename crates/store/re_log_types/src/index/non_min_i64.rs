@@ -147,9 +147,13 @@ impl std::ops::Neg for NonMinI64 {
 impl core::ops::BitAnd<Self> for NonMinI64 {
     type Output = Self;
 
+    /// Bitwise AND, clamped to [`Self::MIN`].
+    ///
+    /// Two negative values that share no other bit AND to `i64::MIN`,
+    /// e.g. `(i64::MIN + 1) & (i64::MIN + 2)`.
     #[inline]
     fn bitand(self, rhs: Self) -> Self::Output {
-        unsafe { Self::new_unchecked(self.get() & rhs.get()) }
+        Self::saturating_from_i64(self.get() & rhs.get())
     }
 }
 
@@ -275,5 +279,25 @@ mod tests {
             let b = NonMinI64::new(b).unwrap();
             assert!(a < b);
         }
+    }
+
+    #[test]
+    fn test_bitand() {
+        let nonmin = |value| NonMinI64::new(value).unwrap();
+
+        assert_eq!(nonmin(0b1100) & nonmin(0b1010), nonmin(0b1000));
+        assert_eq!(nonmin(-1) & nonmin(42), nonmin(42));
+        assert_eq!(nonmin(-4) & nonmin(-6), nonmin(-8));
+        assert_eq!(NonMinI64::MAX & NonMinI64::MIN, NonMinI64::ONE);
+
+        // Neither operand is `i64::MIN`, but their bitwise AND is.
+        let a = nonmin(i64::MIN + 1);
+        let b = nonmin(i64::MIN + 2);
+        assert_eq!(a.get() & b.get(), i64::MIN);
+        assert_eq!(a & b, NonMinI64::MIN);
+
+        let mut c = a;
+        c &= b;
+        assert_eq!(c, NonMinI64::MIN);
     }
 }
