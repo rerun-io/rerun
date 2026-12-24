@@ -1013,6 +1013,15 @@ impl RedapServers {
         self.internal_catalog_revealed = true;
     }
 
+    /// Whether the internal catalog still waits for its first entry list.
+    ///
+    /// Also true while the catalog is hidden.
+    pub fn is_internal_catalog_loading(&self) -> bool {
+        self.servers
+            .values()
+            .any(|server| server.is_internal() && server.entries().state().is_pending())
+    }
+
     pub fn iter_servers(&self) -> impl Iterator<Item = &Server> {
         let revealed = self.internal_catalog_revealed;
         self.servers
@@ -1978,12 +1987,15 @@ mod tests {
         let egui_ctx = egui::Context::default();
 
         let mut servers = RedapServers::default();
+        assert!(!servers.is_internal_catalog_loading());
         servers.add_internal_server(origin.clone(), &connection_registry, &runtime, &egui_ctx);
+        assert!(servers.is_internal_catalog_loading());
         servers
             .servers
             .get_mut(&origin)
             .expect("the server was just added")
             .entries = crate::entries::Entries::settled_empty();
+        assert!(!servers.is_internal_catalog_loading());
 
         let entry_id = EntryId::new();
         assert!(!servers.is_entry_kind_pending(&origin, entry_id));

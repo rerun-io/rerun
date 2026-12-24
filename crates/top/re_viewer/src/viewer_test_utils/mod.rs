@@ -77,7 +77,7 @@ pub fn viewer_harness_and_catalog_subscribers(
     let catalog = crate::internal_catalog::build(addr, build_info.clone());
     let catalog_subscribers = catalog.watch_events_subscribers();
 
-    let harness = harness_builder.build_eframe(|cc| {
+    let mut harness = harness_builder.build_eframe(|cc| {
         customize_eframe_and_setup_renderer(cc).expect("Failed to customize eframe");
         let connection_registry =
             re_redap_client::ConnectionRegistry::new_without_stored_credentials()
@@ -111,6 +111,22 @@ pub fn viewer_harness_and_catalog_subscribers(
 
         app
     });
+
+    // A test must not start while the catalog fetch can still request a repaint from another
+    // thread. A current-thread runtime only runs the fetch when the test itself awaits.
+    let runtime_flavor = tokio::runtime::Handle::current().runtime_flavor();
+    if runtime_flavor != tokio::runtime::RuntimeFlavor::CurrentThread {
+        step_until(
+            "the internal catalog loads its entries",
+            &mut harness,
+            |harness| {
+                !harness
+                    .state()
+                    .redap_servers()
+                    .is_internal_catalog_loading()
+            },
+        );
+    }
 
     (harness, catalog_subscribers)
 }
