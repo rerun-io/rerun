@@ -103,7 +103,7 @@ class VideoFrameReferenceExt:
         """
         from .. import VideoFrameReference
 
-        nanoseconds = np.asarray(seconds, dtype=np.int64) * int(1e9)
+        nanoseconds = np.round(np.asarray(seconds, dtype=np.float64) * 1e9).astype(np.int64)
         return VideoFrameReference.columns(timestamp=nanoseconds)
 
     @classmethod
@@ -122,7 +122,7 @@ class VideoFrameReferenceExt:
         """
         from .. import VideoFrameReference
 
-        nanoseconds = np.asarray(milliseconds, dtype=np.int64) * int(1e6)
+        nanoseconds = np.round(np.asarray(milliseconds, dtype=np.float64) * 1e6).astype(np.int64)
         return VideoFrameReference.columns(timestamp=nanoseconds)
 
     @classmethod
