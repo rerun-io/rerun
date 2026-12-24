@@ -110,6 +110,76 @@ jobs:
         if: ${{ github.event_name != 'pull_request' || matrix.pr_ci != false }}
         run: ${{ matrix.additional_commands }}
 
+  # Separate from the `cpp-tests` matrix: the `cpp` pixi environment can't be used on Windows ARM64.
+  # pixi runs it under x64 emulation, and its `vs2022_win-64` package sets up an x64 compiler.
+  # Instead, set up the native ARM64 MSVC environment (which includes CMake and Ninja),
+  # and run the same commands as the `cpp-*` pixi tasks.
+  cpp-tests-windows-arm64:
+    name: C++ build & test - Windows ARM64, C++17
+    timeout-minutes: 120 # Standard 4-core runner.
+    runs-on: windows-11-arm
+    env:
+      RERUN_SET_CXX_VERSION: "17"
+      RERUN_WERROR: "ON"
+      CC: cl
+      CXX: cl
+    defaults:
+      run:
+        # Not bash: Git Bash puts Git's `/usr/bin` first on `PATH`, where its coreutils `link`
+        # shadows MSVC's `link.exe`. (Pointing cargo at `link.exe` by its full path instead makes
+        # rustc report the linker's "Creating library" output as warnings, which we deny.)
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          ref: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.ref || '' }}
+
+      - name: Set up Rust
+        uses: ./.github/actions/setup-rust
+        with:
+          cache_key: cpp-windows-arm64
+          save_cache: false
+          workload_identity_provider: ${{ secrets.GOOGLE_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ secrets.GOOGLE_SERVICE_ACCOUNT }}
+
+      - name: Set up MSVC (ARM64)
+        run: |
+          python scripts/ci/export_msvc_env.py --arch arm64
+
+      - name: Show build tools
+        run: |
+          Get-Command cl, link, cmake, ninja | Format-Table -AutoSize Name, Source
+          cmake --version
+
+      # Same as `pixi run -e cpp cpp-clean`.
+      - name: cpp-clean
+        run: Remove-Item -Recurse -Force -ErrorAction SilentlyContinue build, CMakeCache.txt, CMakeFiles
+
+      # Same as `pixi run -e cpp cpp-build-all`.
+      - name: cpp-build-all
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          cmake -G 'Ninja' -B build/debug -S . -DCMAKE_EXPORT_COMPILE_COMMANDS=ON -DCMAKE_BUILD_TYPE=Debug
+          cmake --build build/debug --config Debug --target ALL
+
+      # Same as `pixi run -e cpp cpp-test`, without configuring CMake again.
+      - name: cpp-test
+        env:
+          RERUN_STRICT: "1"
+          PYTHONWARNINGS: error
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          cmake --build build/debug --config Debug --target rerun_sdk_tests
+          ./build/debug/rerun_cpp/tests/rerun_sdk_tests
+
+      # Same as `pixi run -e cpp cpp-build-all-shared-libs`.
+      - name: cpp-build-all-shared-libs
+        if: ${{ inputs.CHANNEL == 'nightly' }}
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          cmake -G 'Ninja' -B build/debug -S . -DCMAKE_BUILD_TYPE=Debug -DBUILD_SHARED_LIBS=ON
+          cmake --build build/debug --config Debug --target ALL
+
   cpp-formatting:
     name: C++ formatting check
     runs-on: ubuntu-latest
