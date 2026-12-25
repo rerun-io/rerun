@@ -70,7 +70,8 @@ class PinholeExt:
         focal_length:
             The focal length of the camera in pixels.
             This is the diagonal of the projection matrix.
-            Set one value for symmetric cameras, or two values (X=Right, Y=Down) for anamorphic cameras.
+            Set a scalar or a one-element array for symmetric cameras.
+            Set two values (X=Right, Y=Down) for anamorphic cameras.
         principal_point:
             The center of the camera in pixels.
             The default is half the width and height.
@@ -155,10 +156,10 @@ class PinholeExt:
                     fl_x = fl_y = float(focal_length)
                 else:
                     try:
-                        # TODO(emilk): check that it is 2 elements long
+                        # TODO(emilk): reject inputs with more than two elements
                         lengths = np.asarray(focal_length)
                         fl_x = float(lengths[0])
-                        fl_y = float(lengths[1])
+                        fl_y = fl_x if lengths.shape == (1,) else float(lengths[1])
                     except Exception:
                         raise ValueError("Expected focal_length to be one or two floats") from None
 
