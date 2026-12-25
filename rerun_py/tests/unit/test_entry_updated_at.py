@@ -37,6 +37,7 @@ def _assert_updated_at_refreshes_after_rename(
     cached_before = entry._internal.entry_details().updated_at
     original_name = entry.name
 
+    other: DatasetEntry | TableEntry
     if isinstance(entry, DatasetEntry):
         other = client.get_dataset(name=original_name)
     else:

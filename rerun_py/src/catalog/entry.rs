@@ -1,14 +1,14 @@
 use std::str::FromStr as _;
 
 use pyo3::exceptions::PyTypeError;
-use pyo3::{pyclass, pymethods, Py, PyErr, PyResult, Python};
+use pyo3::{Py, PyErr, PyResult, Python, pyclass, pymethods};
 use re_log_types::EntryId;
 use re_protos::cloud::v1alpha1::ext;
 use re_protos::cloud::v1alpha1::ext::EntryDetails;
 use re_protos::cloud::v1alpha1::{EntryFilter, EntryKind};
 
-use crate::catalog::errors::NotFoundError;
 use crate::catalog::PyCatalogClientInternal;
+use crate::catalog::errors::NotFoundError;
 
 /// A unique identifier for an entry in the catalog.
 #[pyclass(

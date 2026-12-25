@@ -52,7 +52,8 @@ impl PyTableEntryInternal {
 
     /// Fetch the latest entry details from the catalog and replace the cached snapshot.
     fn _refresh_entry_details(&mut self, py: Python<'_>) -> PyResult<()> {
-        let _span = read_trace_context_from_python(py, "TableEntry._refresh_entry_details").entered();
+        let _span =
+            read_trace_context_from_python(py, "TableEntry._refresh_entry_details").entered();
         refresh_entry_details(py, &mut self.entry_details, &self.client)
     }
 
