@@ -268,10 +268,16 @@ class Entry(ABC, Generic[InternalEntryT]):
 
         return self._internal.entry_details().created_at
 
-    @property
     def updated_at(self) -> datetime:
-        """The entry's last updated date and time."""
+        """
+        Return the entry's last updated date and time.
 
+        This queries the catalog so the timestamp stays current if the entry was
+        changed after this object was created. `id`, `name`, `kind`, and
+        `created_at` still read the cached snapshot from when the entry was fetched.
+        """
+
+        self._internal._refresh_entry_details()
         return self._internal.entry_details().updated_at
 
     @property

@@ -32,7 +32,7 @@ use super::{
     PyTableProviderAdapterInternal, blueprint_fields, parse_blueprint_kind, to_py_err,
 };
 use crate::catalog::PySchemaInternal;
-use crate::catalog::entry::set_entry_name;
+use crate::catalog::entry::{refresh_entry_details, set_entry_name};
 use crate::catalog::policy_handle::PyDatasetPolicyHandleInternal;
 use crate::catalog::unregistration_handle::PyUnregistrationHandleInternal;
 use crate::chunk_stream::error::ChunkPipelineError;
@@ -204,6 +204,13 @@ impl PyDatasetEntryInternal {
 
     fn entry_details(&self, py: Python<'_>) -> PyResult<Py<PyEntryDetails>> {
         Py::new(py, PyEntryDetails(self.entry_details.clone()))
+    }
+
+    /// Fetch the latest entry details from the catalog and replace the cached snapshot.
+    fn _refresh_entry_details(&mut self, py: Python<'_>) -> PyResult<()> {
+        let _span =
+            read_trace_context_from_python(py, "DatasetEntry._refresh_entry_details").entered();
+        refresh_entry_details(py, &mut self.entry_details, &self.client)
     }
 
     /// Delete this entry from the catalog.
