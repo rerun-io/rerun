@@ -126,9 +126,12 @@ fn ray_sphere_distance(ray: Ray, sphere_origin: vec3f, sphere_radius: f32) -> ve
     let sphere_radius_sq = sphere_radius * sphere_radius;
     let sphere_to_origin = ray.origin - sphere_origin;
     let b = dot(sphere_to_origin, ray.direction);
-    let c = dot(sphere_to_origin, sphere_to_origin) - sphere_radius_sq;
-    let h = b * b - c;
-    let d = sqrt(max(0.0, sphere_radius_sq - h)) - sphere_radius;
+    // Avoid cancellation between squared distances for small, distant spheres.
+    // The camera ray has unit direction, so the cross product gives the miss distance.
+    let perpendicular = cross(sphere_to_origin, ray.direction);
+    let distance_sq = dot(perpendicular, perpendicular);
+    let h = sphere_radius_sq - distance_sq;
+    let d = sqrt(distance_sq) - sphere_radius;
     return vec2f(d, -b - sqrt(max(h, 0.0)));
 }
 
