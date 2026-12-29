@@ -26,8 +26,8 @@ pub struct StoreBundle {
 impl StoreBundle {
     /// Decode an rrd stream.
     /// It can theoretically contain multiple recordings, and blueprints.
-    pub fn from_rrd<R: std::io::Read>(
-        reader: std::io::BufReader<R>,
+    pub fn from_rrd<R: std::io::BufRead>(
+        reader: R,
         data_source: &re_log_channel::LogSource,
     ) -> Result<Self, StoreLoadError> {
         re_tracing::profile_function!();
