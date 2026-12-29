@@ -363,6 +363,8 @@ impl Redactor {
         }
 
         config.mcp_servers.clear();
+        config.additional_directories.clear();
+        config.preamble = None;
         config.cwd = self.scratch.as_ref()?.path().to_owned();
         config.preferences = Default::default();
         config.model_preselect = ModelCategory::VeryFast.into();
@@ -538,7 +540,7 @@ mod tests {
             env: Vec::new(),
             session_meta: None,
             cwd: std::env::current_dir().expect("cwd"),
-            additional_directories: Vec::new(),
+            additional_directories: vec![std::path::PathBuf::from("/tmp/skills")],
             off_limits_directories: Vec::new(),
             mcp_servers: vec![crate::McpStdioServer {
                 name: "rerun".to_owned(),
@@ -546,7 +548,7 @@ mod tests {
                 args: vec!["mcp".to_owned()],
             }],
             log_protocol: false,
-            preamble: None,
+            preamble: Some("You run in the viewer.".to_owned()),
             model_preselect: crate::ModelPreselect::Previous,
             preferences: crate::AgentPreferences {
                 config_options: [
@@ -562,6 +564,8 @@ mod tests {
             .harness_config(config)
             .expect("a scratch directory");
         assert!(config.mcp_servers.is_empty());
+        assert!(config.additional_directories.is_empty());
+        assert!(config.preamble.is_none());
         assert!(config.preferences.config_options.is_empty());
         assert_eq!(config.model_preselect, ModelCategory::VeryFast.into());
         assert_ne!(config.cwd, std::env::current_dir().expect("cwd"));

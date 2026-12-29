@@ -53,8 +53,8 @@ pub struct SessionContext {
     /// Which model the session selects before its first prompt.
     pub model_preselect: ModelPreselect,
 
-    /// Markdown sent to an agent harness together with its first prompt,
-    /// e.g. "You are running inside the Rerun Viewer. …".
+    /// Markdown sent to an agent harness via ACP `systemPrompt` (`append` mode) when supported,
+    /// or prepended to its first prompt otherwise, e.g. "You are running inside the Rerun Viewer. …".
     ///
     /// A model-API agent never gets it: see [`Self::model_api_preamble`].
     pub agent_harness_preamble: Option<String>,

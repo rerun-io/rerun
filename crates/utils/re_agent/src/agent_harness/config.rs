@@ -126,7 +126,8 @@ pub struct AgentHarnessConfig {
     /// Forward every JSON-RPC line as [`crate::AgentEvent::Log`]. Stderr is always forwarded.
     pub log_protocol: bool,
 
-    /// Markdown sent together with the first prompt of the session.
+    /// Markdown sent via ACP `systemPrompt` (`append` mode) when the agent advertises support,
+    /// or prepended to the first prompt otherwise.
     pub preamble: Option<String>,
 
     /// Which model the session selects before it takes its first prompt.

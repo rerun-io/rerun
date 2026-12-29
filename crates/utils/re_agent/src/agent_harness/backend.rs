@@ -5,13 +5,13 @@ use agent_client_protocol::{AcpAgent, AcpAgentConfig, Agent, Client, Error, Json
 use agent_client_protocol_schema::ProtocolVersion;
 use agent_client_protocol_schema::v1::{
     AuthMethod, AuthenticateRequest, BooleanConfigOptionCapabilities, CancelNotification,
-    ClientCapabilities, ClientSessionCapabilities, ConfigOptionUpdate, CreateElicitationRequest,
-    ElicitationCapabilities, ElicitationFormCapabilities, Implementation, InitializeRequest,
-    InitializeResponse, LoadSessionRequest, McpServer, McpServerStdio, NewSessionRequest,
-    PromptRequest, RequestPermissionRequest, SessionConfigId, SessionConfigKind,
+    ClientCapabilities, ClientSessionCapabilities, ConfigOptionUpdate, ContentBlock,
+    CreateElicitationRequest, ElicitationCapabilities, ElicitationFormCapabilities, Implementation,
+    InitializeRequest, InitializeResponse, LoadSessionRequest, McpServer, McpServerStdio,
+    NewSessionRequest, PromptRequest, RequestPermissionRequest, SessionConfigId, SessionConfigKind,
     SessionConfigOption, SessionConfigOptionCategory, SessionConfigOptionValue,
     SessionConfigOptionsCapabilities, SessionConfigValueId, SessionId, SessionNotification,
-    SessionUpdate, SetSessionConfigOptionRequest, StopReason,
+    SessionUpdate, SetSessionConfigOptionRequest, StopReason, SystemPrompt, TextContent,
 };
 use futures::StreamExt as _;
 use futures::channel::mpsc::UnboundedReceiver;
@@ -304,6 +304,21 @@ struct OpenedSession {
     origin: SessionOrigin,
 }
 
+/// Builds the ACP `systemPrompt` payload when the agent advertises support for it.
+fn system_prompt_for(
+    config: &AgentHarnessConfig,
+    init: &InitializeResponse,
+) -> Option<SystemPrompt> {
+    init.agent_capabilities
+        .session_capabilities
+        .system_prompt
+        .as_ref()?;
+    let preamble = config.preamble.as_deref().filter(|text| !text.is_empty())?;
+    Some(SystemPrompt::new(vec![ContentBlock::Text(
+        TextContent::new(preamble.to_owned()),
+    )]))
+}
+
 /// Loads `session_to_load` if the agent can, and otherwise opens a new session.
 async fn start_session(
     cx: &ConnectionTo<Agent>,
@@ -324,6 +339,7 @@ async fn start_session(
             McpServer::Stdio(McpServerStdio::new(name, command).args(args))
         })
         .collect();
+    let system_prompt = system_prompt_for(config, init);
 
     if session_to_load.is_some() {
         // Also when the agent cannot load sessions, so that the user is told the conversation
@@ -336,6 +352,7 @@ async fn start_session(
             let request = LoadSessionRequest::new(session_id.clone(), config.cwd.clone())
                 .additional_directories(config.additional_directories.clone())
                 .mcp_servers(mcp_servers.clone())
+                .system_prompt(system_prompt.clone())
                 .meta(config.session_meta.as_ref().map(SessionMeta::to_acp_meta));
             match cx.send_request(request).block_task().await {
                 Ok(response) => Ok(OpenedSession {
@@ -349,11 +366,11 @@ async fn start_session(
                         "Failed to load the earlier agent session, so starting a new one: {}",
                         describe_error(&err)
                     );
-                    new_session(cx, config, events, mcp_servers).await
+                    new_session(cx, config, events, mcp_servers, system_prompt).await
                 }
             }
         }
-        None => new_session(cx, config, events, mcp_servers).await,
+        None => new_session(cx, config, events, mcp_servers, system_prompt).await,
     };
 
     match opened {
@@ -428,11 +445,13 @@ async fn new_session(
     config: &AgentHarnessConfig,
     events: &EventSender,
     mcp_servers: Vec<McpServer>,
+    system_prompt: Option<SystemPrompt>,
 ) -> Result<OpenedSession, Error> {
     events.send(AgentEvent::Status("Starting session…".to_owned()));
     let request = NewSessionRequest::new(config.cwd.clone())
         .additional_directories(config.additional_directories.clone())
         .mcp_servers(mcp_servers)
+        .system_prompt(system_prompt)
         .meta(config.session_meta.as_ref().map(SessionMeta::to_acp_meta));
     let response = cx.send_request(request).block_task().await?;
     Ok(OpenedSession {
@@ -1124,5 +1143,127 @@ mod tests {
             let received_meta = meta_rx.try_recv().expect("agent received session request");
             assert_eq!(received_meta, Some(expected_wire.clone()));
         }
+    }
+
+    fn run_session_system_prompt_check(
+        preamble: Option<&str>,
+        system_prompt_cap: Option<
+            &agent_client_protocol_schema::v1::SessionSystemPromptCapabilities,
+        >,
+    ) -> Vec<Option<SystemPrompt>> {
+        use agent_client_protocol_schema::v1::SessionCapabilities;
+
+        let mut received = Vec::new();
+        for session_to_load in [None, Some(SessionId::new("earlier-session"))] {
+            let config = AgentHarnessConfig {
+                command: "unused".into(),
+                args: Vec::new(),
+                env: Vec::new(),
+                session_meta: None,
+                cwd: ".".into(),
+                additional_directories: Vec::new(),
+                off_limits_directories: Vec::new(),
+                mcp_servers: Vec::new(),
+                log_protocol: false,
+                preamble: preamble.map(str::to_owned),
+                model_preselect: crate::ModelPreselect::Previous,
+                preferences: Default::default(),
+                session_to_load: session_to_load.clone(),
+            };
+            let mut session_caps = SessionCapabilities::new();
+            if let Some(cap) = system_prompt_cap {
+                session_caps = session_caps.system_prompt(cap.clone());
+            }
+            let init = InitializeResponse::new(ProtocolVersion::V1).agent_capabilities(
+                AgentCapabilities::new()
+                    .load_session(true)
+                    .session_capabilities(session_caps),
+            );
+            let (prompt_tx, mut prompt_rx) = futures::channel::mpsc::unbounded();
+            let new_tx = prompt_tx.clone();
+            let load_tx = prompt_tx;
+            let (client_channel, agent_channel) = Channel::duplex();
+            let (done_tx, done_rx) = futures::channel::oneshot::channel();
+            let (events, _event_rx) = EventSender::new(UiWaker::noop());
+
+            futures::executor::block_on(async {
+                let agent = Agent
+                    .v1()
+                    .on_receive_request(
+                        async move |request: NewSessionRequest, responder, _cx| {
+                            new_tx
+                                .unbounded_send(request.system_prompt)
+                                .expect("system_prompt receiver open");
+                            responder.respond(NewSessionResponse::new("new-session"))
+                        },
+                        agent_client_protocol::on_receive_request!(),
+                    )
+                    .on_receive_request(
+                        async move |request: LoadSessionRequest, responder, _cx| {
+                            load_tx
+                                .unbounded_send(request.system_prompt)
+                                .expect("system_prompt receiver open");
+                            responder.respond(LoadSessionResponse::new())
+                        },
+                        agent_client_protocol::on_receive_request!(),
+                    )
+                    .connect_with(agent_channel, async move |_cx| {
+                        done_rx.await.expect("startup completed");
+                        Ok::<_, Error>(())
+                    });
+                let client = Client.v1().connect_with(
+                    client_channel,
+                    async move |cx: ConnectionTo<Agent>| {
+                        let session_id =
+                            start_session(&cx, &config, &events, &init, session_to_load.as_ref())
+                                .await;
+                        assert!(session_id.is_some());
+                        done_tx.send(()).expect("agent waiting");
+                        Ok::<_, Error>(())
+                    },
+                );
+                let (client, agent) = futures::join!(client, agent);
+                client.expect("client connection");
+                agent.expect("agent connection");
+            });
+
+            received.push(
+                prompt_rx
+                    .try_recv()
+                    .expect("agent received session request"),
+            );
+        }
+        received
+    }
+
+    #[test]
+    fn start_session_sends_system_prompt_when_advertised() {
+        use agent_client_protocol_schema::v1::SessionSystemPromptCapabilities;
+
+        let expected = Some(SystemPrompt::new(vec![ContentBlock::Text(
+            TextContent::new("Host preamble"),
+        )]));
+        let received = run_session_system_prompt_check(
+            Some("Host preamble"),
+            Some(&SessionSystemPromptCapabilities::new()),
+        );
+        assert_eq!(received, vec![expected.clone(), expected]);
+    }
+
+    #[test]
+    fn start_session_omits_system_prompt_when_not_advertised_or_empty() {
+        use agent_client_protocol_schema::v1::SessionSystemPromptCapabilities;
+
+        assert_eq!(
+            run_session_system_prompt_check(Some("Host preamble"), None),
+            vec![None, None]
+        );
+        assert_eq!(
+            run_session_system_prompt_check(
+                Some(""),
+                Some(&SessionSystemPromptCapabilities::new()),
+            ),
+            vec![None, None]
+        );
     }
 }

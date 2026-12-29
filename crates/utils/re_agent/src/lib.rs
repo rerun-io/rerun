@@ -17,7 +17,8 @@
 //! MCP servers configured there; Codex reads `AGENTS.md` and its config, and so on.
 //!
 //! What the host adds comes on top of that:
-//! [`SessionContext::agent_harness_preamble`] is sent as an extra text block with the first prompt, and
+//! [`SessionContext::agent_harness_preamble`] is sent via ACP `systemPrompt` (`append` mode) when
+//! the agent advertises support for it, or prepended to the first prompt otherwise, and
 //! [`McpServerConfig`]s are handed over as additional MCP servers when the session opens.
 //! Neither removes anything the agent would otherwise have.
 //! Unless the user has picked a model, the session also switches to a fast one if the agent
