@@ -152,12 +152,34 @@ pub(crate) struct RedapCatalogProvider {
     analytics: Option<ConnectionAnalyticsExporter>,
 }
 
+/// Run `future` to completion on `runtime` from synchronous `DataFusion` trait methods.
+///
+/// Calling `Handle::block_on` directly on a Tokio runtime thread panics (`Cannot start a runtime
+/// from within a runtime`). Offloading `block_on` to a scoped OS thread when inside an active
+/// Tokio runtime avoids that panic across both `multi_thread` and `current_thread` runtimes.
+fn block_on_runtime<F, T>(runtime: &RuntimeHandle, future: F) -> T
+where
+    F: Future<Output = T> + Send,
+    T: Send,
+{
+    if RuntimeHandle::try_current().is_ok() {
+        std::thread::scope(
+            |scope| match scope.spawn(|| runtime.block_on(future)).join() {
+                Ok(value) => value,
+                Err(payload) => std::panic::resume_unwind(payload),
+            },
+        )
+    } else {
+        runtime.block_on(future)
+    }
+}
+
 #[tracing::instrument(skip_all)]
 fn get_table_refs(
     client: &ConnectionClient,
     runtime: &RuntimeHandle,
 ) -> DataFusionResult<Vec<TableReference>> {
-    runtime.block_on(async {
+    block_on_runtime(runtime, async {
         Ok::<Vec<_>, DataFusionError>(
             client
                 .clone()
@@ -301,12 +323,11 @@ impl RedapSchemaProvider {
     }
 
     /// Sync wrapper around [`Self::lookup_table_on_server_async`] for the sync trait methods
-    /// (`table_exist`, `register_table`). Must NOT be called from an async context driven by
-    /// `self.runtime` — `Handle::block_on` panics in that case. Async trait methods such as
-    /// `table_type` should call `lookup_table_on_server_async` directly.
+    /// (`table_exist`, `register_table`). Safe to call from an async context via
+    /// [`block_on_runtime`]. Async trait methods such as `table_type` still call
+    /// [`Self::lookup_table_on_server_async`] directly to avoid spawning an extra thread.
     fn lookup_table_on_server(&self, table_name: &str) -> DataFusionResult<bool> {
-        self.runtime
-            .block_on(self.lookup_table_on_server_async(table_name))
+        block_on_runtime(&self.runtime, self.lookup_table_on_server_async(table_name))
     }
 }
 
@@ -409,7 +430,244 @@ impl SchemaProvider for RedapSchemaProvider {
 
 #[cfg(test)]
 mod tests {
-    use super::full_table_name;
+    use std::sync::Arc;
+
+    use datafusion::catalog::CatalogProviderList as _;
+    use datafusion::datasource::MemTable;
+    use datafusion::prelude::{SessionConfig, SessionContext};
+    use re_log_types::EntryId;
+    use re_protos::cloud::v1alpha1 as cloud;
+    use re_protos::cloud::v1alpha1::rerun_cloud_service_server::RerunCloudService;
+    use re_redap_client::Connection;
+
+    use super::{RedapCatalogProviderList, full_table_name};
+
+    struct MockCatalogService {
+        table_names: Vec<String>,
+    }
+
+    macro_rules! stub_unary {
+        ($($fn_name:ident($req:ty) -> $resp:ty),* $(,)?) => {
+            $(
+                fn $fn_name<'life0, 'async_trait>(
+                    &'life0 self,
+                    _request: tonic::Request<$req>,
+                ) -> ::core::pin::Pin<
+                    Box<
+                        dyn ::core::future::Future<
+                            Output = tonic::Result<tonic::Response<$resp>>,
+                        > + Send
+                            + 'async_trait,
+                    >,
+                >
+                where
+                    'life0: 'async_trait,
+                    Self: 'async_trait,
+                {
+                    Box::pin(std::future::ready(Err(tonic::Status::unimplemented(
+                        "unused in test",
+                    ))))
+                }
+            )*
+        };
+    }
+
+    macro_rules! stub_stream {
+        ($($stream_ty:ident => $fn_name:ident($req:ty) -> $resp:ty),* $(,)?) => {
+            $(
+                type $stream_ty = tokio_stream::Empty<tonic::Result<$resp>>;
+                fn $fn_name<'life0, 'async_trait>(
+                    &'life0 self,
+                    _request: tonic::Request<$req>,
+                ) -> ::core::pin::Pin<
+                    Box<
+                        dyn ::core::future::Future<
+                            Output = tonic::Result<tonic::Response<Self::$stream_ty>>,
+                        > + Send
+                            + 'async_trait,
+                    >,
+                >
+                where
+                    'life0: 'async_trait,
+                    Self: 'async_trait,
+                {
+                    Box::pin(std::future::ready(Err(tonic::Status::unimplemented(
+                        "unused in test",
+                    ))))
+                }
+            )*
+        };
+    }
+
+    #[tonic::async_trait]
+    impl RerunCloudService for MockCatalogService {
+        async fn find_entries(
+            &self,
+            request: tonic::Request<cloud::FindEntriesRequest>,
+        ) -> tonic::Result<tonic::Response<cloud::FindEntriesResponse>> {
+            let filter_name = request.into_inner().filter.and_then(|filter| filter.name);
+            let entries = self
+                .table_names
+                .iter()
+                .filter(|name| filter_name.as_ref().is_none_or(|target| target == *name))
+                .map(|name| {
+                    cloud::ext::EntryDetails {
+                        id: EntryId::new(),
+                        name: re_log_types::EntryName::new(name.as_str())
+                            .expect("valid test entry name"),
+                        kind: cloud::EntryKind::Table,
+                        created_at: jiff::Timestamp::UNIX_EPOCH,
+                        updated_at: jiff::Timestamp::UNIX_EPOCH,
+                    }
+                    .into()
+                })
+                .collect();
+            Ok(tonic::Response::new(cloud::FindEntriesResponse { entries }))
+        }
+
+        stub_unary!(
+            version(cloud::VersionRequest) -> cloud::VersionResponse,
+            who_am_i(cloud::WhoAmIRequest) -> cloud::WhoAmIResponse,
+            get_storage_locations(cloud::GetStorageLocationsRequest) -> cloud::GetStorageLocationsResponse,
+            delete_entry(cloud::DeleteEntryRequest) -> cloud::DeleteEntryResponse,
+            update_entry(cloud::UpdateEntryRequest) -> cloud::UpdateEntryResponse,
+            create_dataset_entry(cloud::CreateDatasetEntryRequest) -> cloud::CreateDatasetEntryResponse,
+            create_table_entry(cloud::CreateTableEntryRequest) -> cloud::CreateTableEntryResponse,
+            read_dataset_entry(cloud::ReadDatasetEntryRequest) -> cloud::ReadDatasetEntryResponse,
+            update_dataset_entry(cloud::UpdateDatasetEntryRequest) -> cloud::UpdateDatasetEntryResponse,
+            apply_dataset_policy(cloud::ApplyDatasetPolicyRequest) -> cloud::ApplyDatasetPolicyResponse,
+            read_table_entry(cloud::ReadTableEntryRequest) -> cloud::ReadTableEntryResponse,
+            update_table_entry(cloud::UpdateTableEntryRequest) -> cloud::UpdateTableEntryResponse,
+            get_write_access_grant(cloud::GetWriteAccessGrantRequest) -> cloud::GetWriteAccessGrantResponse,
+            get_multipart_upload_part_grants(cloud::GetMultipartUploadPartGrantsRequest) -> cloud::GetMultipartUploadPartGrantsResponse,
+            complete_multipart_upload(cloud::CompleteMultipartUploadRequest) -> cloud::CompleteMultipartUploadResponse,
+            abort_multipart_upload(cloud::AbortMultipartUploadRequest) -> cloud::AbortMultipartUploadResponse,
+            register_with_dataset(cloud::RegisterWithDatasetRequest) -> cloud::RegisterWithDatasetResponse,
+            get_segment_table_schema(cloud::GetSegmentTableSchemaRequest) -> cloud::GetSegmentTableSchemaResponse,
+            get_dataset_manifest_schema(cloud::GetDatasetManifestSchemaRequest) -> cloud::GetDatasetManifestSchemaResponse,
+            get_dataset_schema(cloud::GetDatasetSchemaRequest) -> cloud::GetDatasetSchemaResponse,
+            set_segment_properties(cloud::SetSegmentPropertiesRequest) -> cloud::SetSegmentPropertiesResponse,
+            delete_segment_properties(cloud::DeleteSegmentPropertiesRequest) -> cloud::DeleteSegmentPropertiesResponse,
+            register_table(cloud::RegisterTableRequest) -> cloud::RegisterTableResponse,
+            get_table_schema(cloud::GetTableSchemaRequest) -> cloud::GetTableSchemaResponse,
+            write_table(tonic::Streaming<cloud::WriteTableRequest>) -> cloud::WriteTableResponse,
+            query_tasks(cloud::QueryTasksRequest) -> cloud::QueryTasksResponse,
+            cancel_tasks(cloud::CancelTasksRequest) -> cloud::CancelTasksResponse,
+            do_maintenance(cloud::DoMaintenanceRequest) -> cloud::DoMaintenanceResponse,
+            do_global_maintenance(cloud::DoGlobalMaintenanceRequest) -> cloud::DoGlobalMaintenanceResponse,
+        );
+
+        stub_stream!(
+            DoBandwidthTestStream => do_bandwidth_test(cloud::DoBandwidthTestRequest) -> cloud::DoBandwidthTestResponse,
+            WatchEventsStream => watch_events(cloud::WatchEventsRequest) -> cloud::WatchEventsResponse,
+            UnregisterFromDatasetStream => unregister_from_dataset(cloud::UnregisterFromDatasetRequest) -> cloud::UnregisterFromDatasetResponse,
+            ScanSegmentTableStream => scan_segment_table(cloud::ScanSegmentTableRequest) -> cloud::ScanSegmentTableResponse,
+            ScanDatasetManifestStream => scan_dataset_manifest(cloud::ScanDatasetManifestRequest) -> cloud::ScanDatasetManifestResponse,
+            GetSchemasStream => get_schemas(cloud::GetSchemasRequest) -> cloud::GetSchemasResponse,
+            GetRrdManifestStream => get_rrd_manifest(cloud::GetRrdManifestRequest) -> cloud::GetRrdManifestResponse,
+            GetAssetsForSegmentStream => get_assets_for_segment(cloud::GetAssetsForSegmentRequest) -> cloud::GetAssetsForSegmentResponse,
+            GetSegmentPropertiesStream => get_segment_properties(cloud::GetSegmentPropertiesRequest) -> cloud::GetSegmentPropertiesResponse,
+            QueryDatasetStream => query_dataset(cloud::QueryDatasetRequest) -> cloud::QueryDatasetResponse,
+            FetchChunksStream => fetch_chunks(cloud::FetchChunksRequest) -> cloud::FetchChunksResponse,
+            FindChunksStream => find_chunks(cloud::FindChunksRequest) -> cloud::FindChunksResponse,
+            ScanTableStream => scan_table(cloud::ScanTableRequest) -> cloud::ScanTableResponse,
+            QueryTasksOnCompletionStream => query_tasks_on_completion(cloud::QueryTasksOnCompletionRequest) -> cloud::QueryTasksOnCompletionResponse,
+        );
+    }
+
+    async fn assert_catalog_sync_methods_work_inside_tokio() {
+        let service = Arc::new(MockCatalogService {
+            table_names: vec!["cat.schema.tbl".to_owned(), "flat_tbl".to_owned()],
+        });
+        let client = Connection::from_service(
+            re_uri::Origin::test(),
+            service,
+            re_protos::capabilities::ServerCapabilities::unknown(),
+            re_protos::protocol_level::ProtocolLevel::BASELINE,
+        )
+        .client;
+
+        let catalog_list = Arc::new(RedapCatalogProviderList::new(
+            client,
+            tokio::runtime::Handle::current(),
+            None,
+        ));
+
+        let mut catalogs = catalog_list.catalog_names();
+        catalogs.sort();
+        assert_eq!(catalogs, vec!["cat", "datafusion"]);
+
+        let cat = catalog_list.catalog("cat").expect("catalog `cat`");
+        let mut schemas = cat.schema_names();
+        schemas.sort();
+        assert_eq!(schemas, vec!["public", "schema"]);
+
+        let schema = cat.schema("schema").expect("schema `schema`");
+        assert_eq!(schema.table_names(), vec!["tbl"]);
+        assert!(schema.table_exist("tbl"));
+        assert!(!schema.table_exist("missing_tbl"));
+
+        let mem_schema = Arc::new(arrow::datatypes::Schema::empty());
+        let mem_table = Arc::new(MemTable::try_new(mem_schema, vec![vec![]]).expect("mem table"));
+        assert!(
+            schema
+                .register_table("tbl".to_owned(), Arc::clone(&mem_table) as _)
+                .is_err()
+        );
+        assert!(
+            schema
+                .register_table("local_only".to_owned(), mem_table)
+                .is_ok()
+        );
+
+        let ctx =
+            SessionContext::new_with_config(SessionConfig::new().with_information_schema(true));
+        ctx.register_catalog_list(catalog_list);
+        let df = ctx.sql("SHOW TABLES").await.expect("SHOW TABLES plans");
+        let batches = df.collect().await.expect("SHOW TABLES collects");
+        assert!(!batches.is_empty());
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn sync_catalog_methods_succeed_inside_multi_thread_tokio_runtime() {
+        assert_catalog_sync_methods_work_inside_tokio().await;
+    }
+
+    #[tokio::test(flavor = "current_thread")]
+    async fn sync_catalog_methods_succeed_inside_current_thread_tokio_runtime() {
+        assert_catalog_sync_methods_work_inside_tokio().await;
+    }
+
+    #[test]
+    fn sync_catalog_methods_succeed_outside_tokio_runtime() {
+        let rt = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .expect("build runtime");
+        let service = Arc::new(MockCatalogService {
+            table_names: vec!["cat.schema.tbl".to_owned()],
+        });
+        let client = Connection::from_service(
+            re_uri::Origin::test(),
+            service,
+            re_protos::capabilities::ServerCapabilities::unknown(),
+            re_protos::protocol_level::ProtocolLevel::BASELINE,
+        )
+        .client;
+
+        let catalog_list = RedapCatalogProviderList::new(client, rt.handle().clone(), None);
+        let mut catalogs = catalog_list.catalog_names();
+        catalogs.sort();
+        assert_eq!(catalogs, vec!["cat", "datafusion"]);
+        assert!(
+            catalog_list
+                .catalog("cat")
+                .expect("catalog `cat`")
+                .schema("schema")
+                .expect("schema `schema`")
+                .table_exist("tbl")
+        );
+    }
 
     #[test]
     fn full_table_name_combines_catalog_schema_table() {
