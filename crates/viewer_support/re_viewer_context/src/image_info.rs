@@ -553,7 +553,7 @@ fn get<T: bytemuck::Pod>(blob: &[u8], element_offset: usize) -> Option<T> {
 
     let size = std::mem::size_of::<T>();
     let byte_offset = element_offset * size;
-    if blob.len() <= byte_offset + size {
+    if blob.len() < byte_offset + size {
         return None;
     }
 
