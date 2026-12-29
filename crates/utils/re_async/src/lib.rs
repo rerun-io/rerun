@@ -186,6 +186,43 @@ impl AsyncRuntimeHandle {
     }
 }
 
+/// The runtime shut down before a [`spawn_blocking`] closure ran.
+#[derive(Clone, Copy, Debug, Eq, PartialEq, thiserror::Error)]
+#[error("the runtime shut down before the blocking task ran")]
+pub struct BlockingTaskCancelled;
+
+/// Runs CPU-heavy `f` off the async workers, so it does not stall other tasks.
+///
+/// On native, runs `f` on tokio's blocking pool when called within a tokio runtime, and inline
+/// otherwise, e.g. under `futures::executor::block_on`.
+/// On the web, runs `f` inline.
+/// A panic in `f` resumes in the caller.
+#[cfg_attr(
+    target_arch = "wasm32",
+    expect(clippy::unused_async, reason = "awaits only on native")
+)]
+pub async fn spawn_blocking<T, F>(f: F) -> Result<T, BlockingTaskCancelled>
+where
+    F: FnOnce() -> T + Send + 'static,
+    T: Send + 'static,
+{
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        let Ok(handle) = tokio::runtime::Handle::try_current() else {
+            return Ok(f());
+        };
+        match handle.spawn_blocking(f).await {
+            Ok(output) => Ok(output),
+            Err(err) if err.is_panic() => std::panic::resume_unwind(err.into_panic()),
+            Err(_cancelled) => Err(BlockingTaskCancelled),
+        }
+    }
+    #[cfg(target_arch = "wasm32")]
+    {
+        Ok(f())
+    }
+}
+
 /// Indicates that a browser task was canceled before producing its result.
 #[cfg(target_arch = "wasm32")]
 #[derive(Clone, Copy, Debug, Eq, PartialEq, thiserror::Error)]
@@ -263,6 +300,26 @@ mod native_tests {
             .build()
             .unwrap();
         runtime.block_on(super::check_timeout());
+    }
+
+    #[test]
+    fn spawn_blocking_runs_inline_outside_a_runtime() {
+        let caller = std::thread::current().id();
+        let ran_on =
+            futures::executor::block_on(super::spawn_blocking(|| std::thread::current().id()));
+        assert_eq!(ran_on, Ok(caller));
+    }
+
+    #[test]
+    fn spawn_blocking_leaves_the_async_worker_inside_a_runtime() {
+        let runtime = tokio::runtime::Builder::new_current_thread()
+            .build()
+            .unwrap();
+        let caller = std::thread::current().id();
+        let ran_on = runtime
+            .block_on(super::spawn_blocking(|| std::thread::current().id()))
+            .unwrap();
+        assert_ne!(ran_on, caller);
     }
 
     #[test]

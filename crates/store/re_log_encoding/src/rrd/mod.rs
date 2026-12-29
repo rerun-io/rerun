@@ -34,6 +34,9 @@ pub(crate) mod test_util;
 mod chunk_reader;
 
 #[cfg(feature = "decoder")]
+mod coalesce;
+
+#[cfg(feature = "decoder")]
 mod fingerprint;
 
 #[cfg(feature = "decoder")]
@@ -51,6 +54,10 @@ pub mod stream_from_http;
 
 #[cfg(feature = "decoder")]
 pub use self::chunk_reader::read_chunks;
+#[cfg(feature = "decoder")]
+pub use self::coalesce::{
+    MAX_COALESCED_BYTES, calculate_adaptive_concurrency, calculate_optimal_gap_size, coalesce,
+};
 #[cfg(feature = "decoder")]
 pub use self::decoder::{
     DecodeError, Decoder, DecoderApp, DecoderEntrypoint, DecoderIterator, DecoderStream,

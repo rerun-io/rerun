@@ -2,14 +2,6 @@ use std::io;
 
 use re_span::Span;
 
-/// Asynchronous positional reads of bytes.
-///
-/// Reads are stateless (`&self`, explicit `offset`) and return owned [`bytes::Bytes`], so a single
-/// reader can serve concurrent reads without a shared cursor, and an in-memory reader can hand back
-/// zero-copy slices of its backing buffer.
-//
-// TODO(grtlr): `std::fs::File::read_exact_at` performs blocking I/O on the async executor thread.
-// Run the complete positioned read via `spawn_blocking`.
 /// Convert `span.len` for indexing, failing where it does not fit
 /// (`usize` is 32-bit on wasm).
 ///
@@ -23,6 +15,14 @@ pub fn span_len_usize(span: Span<u64>) -> io::Result<usize> {
     })
 }
 
+/// Asynchronous positional reads of bytes.
+///
+/// Reads are stateless (`&self`, explicit `offset`) and return owned [`bytes::Bytes`], so a single
+/// reader can serve concurrent reads without a shared cursor, and an in-memory reader can hand back
+/// zero-copy slices of its backing buffer.
+//
+// TODO(grtlr): `std::fs::File::read_exact_at` performs blocking I/O on the async executor thread.
+// Run the complete positioned read via `spawn_blocking`.
 #[async_trait::async_trait]
 pub trait AsyncReadAt: Send + Sync {
     /// Reads exactly the bytes of `span`.

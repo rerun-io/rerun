@@ -1,4 +1,4 @@
-//! Reading an object at a URL with range requests, against a local HTTP server.
+//! Reading an object with range requests.
 
 #![expect(clippy::unwrap_used)]
 

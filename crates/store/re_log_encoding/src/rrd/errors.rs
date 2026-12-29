@@ -114,6 +114,21 @@ pub enum CodecError {
     #[error("Chunk {chunk_id} not found in manifest")]
     ChunkNotInManifest { chunk_id: re_chunk::ChunkId },
 
+    #[error(
+        "The manifest row of chunk {chunk_id} has an invalid byte span: start {start}, len {len}"
+    )]
+    InvalidChunkSpan {
+        chunk_id: re_chunk::ChunkId,
+        start: u64,
+        len: u64,
+    },
+
+    #[error("The manifest row of chunk {expected} points at the message of chunk {found}")]
+    ChunkIdMismatch {
+        expected: re_chunk::ChunkId,
+        found: re_chunk::ChunkId,
+    },
+
     #[error("Invalid timeline name: {0}")]
     InvalidTimelineName(#[from] re_log_types::InvalidTimelineNameError),
 

@@ -16,9 +16,10 @@ use tracing::Instrument as _;
 use re_dataframe::external::re_chunk::Chunk;
 use re_direct_fetch::{
     DirectFetchError, DirectFetchErrorKind, FetchedRange, MergedRange, RangeLayout, RetryFailure,
-    build_range_request, calculate_adaptive_concurrency, calculate_optimal_gap_size,
-    decode_chunk_from_bytes, fetch_range_bytes, merge_ranges, retry_direct_fetch,
+    build_range_request, decode_chunk_from_bytes, fetch_range_bytes, merge_ranges,
+    retry_direct_fetch,
 };
+use re_log_encoding::rrd;
 use re_protos::cloud::v1alpha1::FetchChunksRequest;
 use re_protos::cloud::v1alpha1::ext::ChunkCandidatesDataframe;
 use re_protos::{
@@ -456,7 +457,7 @@ async fn fetch_batch_via_direct_urls(
     }
 
     // Step 2: Merge adjacent ranges per URL.
-    let max_gap_size = calculate_optimal_gap_size(&all_ranges, None);
+    let max_gap_size = rrd::calculate_optimal_gap_size(all_ranges.iter().copied(), None);
     let mut merged_requests: Vec<MergedRangeRequest> = url_groups
         .into_iter()
         .map(|(direct_url, group)| {
@@ -478,7 +479,7 @@ async fn fetch_batch_via_direct_urls(
         .try_collect()?;
 
     // Step 3: Calculate adaptive concurrency from original (un-merged) ranges.
-    let concurrency = calculate_adaptive_concurrency(&all_ranges);
+    let concurrency = rrd::calculate_adaptive_concurrency(all_ranges.iter().copied());
 
     let span = tracing::Span::current();
     span.record("num_chunks", num_rows);
@@ -696,7 +697,16 @@ async fn fetch_merged_range_bytes(
         .await
         .expect("direct-fetch semaphore is never closed");
 
-    fetch_range_bytes(http_client, request, range_start, layout, segment_id).await
+    fetch_range_bytes(
+        http_client,
+        request,
+        range_start,
+        layout,
+        &re_direct_fetch::ObjectVersion::default(),
+        None,
+        segment_id,
+    )
+    .await
 }
 
 #[cfg(test)]

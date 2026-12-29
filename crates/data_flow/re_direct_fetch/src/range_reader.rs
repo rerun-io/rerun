@@ -207,6 +207,8 @@ impl HttpRangeReader {
     }
 }
 
+/// Reads that fail after reaching the server carry a [`DirectFetchError`] in their [`io::Error`],
+/// for callers that need its kind.
 #[async_trait::async_trait]
 impl AsyncReadAt for HttpRangeReader {
     async fn read_exact_at(&self, span: Span<u64>) -> io::Result<bytes::Bytes> {
@@ -419,6 +421,7 @@ async fn read_body(
         }
         _ => {
             use futures::StreamExt as _;
+
             let mut body = bytes::BytesMut::new();
             let mut stream = response.bytes_stream();
             while let Some(frame) = stream.next().await {

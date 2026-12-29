@@ -3,7 +3,8 @@
 //!
 //! The building blocks plan merged ranges, send and retry range requests, and decode chunks.
 //! They do no accounting, authentication or global concurrency limiting of their own.
-//! [`HttpRangeReader`] reads single spans of an object, such as its footer.
+//! [`HttpRangeReader`] reads spans of an object, such as its footer or its chunks, so
+//! `RrdChunkProvider<HttpRangeReader>` serves the chunks of an RRD at a URL.
 //!
 //! ## Feature flags
 #![doc = document_features::document_features!()]
@@ -27,10 +28,7 @@ pub use self::http::{
     build_range_request, fetch_range_bytes, retry_direct_fetch,
 };
 pub use self::object_version::ObjectVersion;
-pub use self::plan::{
-    ChunkInMergedRange, MergedRange, calculate_adaptive_concurrency, calculate_optimal_gap_size,
-    merge_ranges,
-};
+pub use self::plan::{ChunkInMergedRange, MergedRange, merge_ranges};
 pub use self::range_reader::{HttpRangeReader, SharedReaders};
 pub use self::scatter::{
     Gap, InvalidLayout, RangeLayout, ScatterSink, ScatterTarget, TooManyBytes, UnexpectedEof,

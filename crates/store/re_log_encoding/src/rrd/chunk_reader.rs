@@ -1,5 +1,9 @@
+use std::collections::VecDeque;
 use std::sync::Arc;
+use std::task::Poll;
 
+use futures::StreamExt as _;
+use futures::stream::FuturesUnordered;
 use itertools::Itertools as _;
 use re_async::AsyncReadAt;
 use re_chunk::{Chunk, ChunkId};
@@ -7,21 +11,40 @@ use re_chunk_index::RrdManifest;
 use re_span::Span;
 
 use crate::ToApplication as _;
-use crate::rrd::CodecError;
+use crate::rrd::{self, CodecError};
 
-/// Maximum gap between two chunk spans that will still be merged into a single I/O read.
-/// Spans separated by more than this are read independently.
-const MERGE_GAP_BYTES: u64 = 64 * 1024; // 64 KiB
+/// How many reads of one object the web keeps in flight at once.
+///
+/// Browsers open at most 6 HTTP/1.1 connections per host, and object stores such as S3 speak
+/// only HTTP/1.1. Requests above that wait in the browser's queue, where their timeout already
+/// runs.
+#[cfg(target_arch = "wasm32")]
+const MAX_WEB_CONCURRENCY: usize = 6;
+
+/// How many merged reads [`read_chunks`] decodes at once.
+const MAX_CONCURRENT_DECODES: usize = 4;
+
+/// How many read but not yet decoded bytes stop [`read_chunks`] from taking further merged reads.
+///
+/// Reads continue while decodes run, so a reader with requests in flight keeps receiving.
+/// The raw bytes held at once stay below this plus the largest merged read.
+const MAX_UNDECODED_BYTES: usize = 64 * 1024 * 1024;
 
 /// Read chunks from an RRD reader by their IDs, using byte offsets from the manifest.
 ///
-/// Internally sorts requested chunks by byte offset for sequential I/O,
-/// and merges adjacent/nearby spans (within 64 KiB) into single reads.
+/// Merges nearby spans into one [`AsyncReadAt::read_exact_at`] each (see [`rrd::coalesce()`]),
+/// keeps several merged reads in flight, and decodes each as it arrives off the async workers
+/// (see [`re_async::spawn_blocking`]) while later ones are read.
+/// The gap merged across and the reads in flight follow the spans' count and size, as for HTTP
+/// range requests. A `read_exact_at` that completes on its first poll, such as a file's, still
+/// runs one at a time.
 ///
-/// An uncompressed chunk aliases the buffer of the read it came from, so it keeps the other
-/// chunks of that read alive until it is dropped.
+/// An uncompressed chunk aliases the merged buffer it was read into, gaps included.
 ///
-/// Returns [`CodecError::ChunkNotInManifest`] if any chunk ID is not in the manifest.
+/// Returns each distinct requested chunk once, in byte-offset order.
+/// Returns [`CodecError::ChunkNotInManifest`] if any chunk ID is not in the manifest,
+/// [`CodecError::InvalidChunkSpan`] if its row's byte span overflows, and
+/// [`CodecError::ChunkIdMismatch`] if a manifest row points at the message of another chunk.
 /// Aborts on first error (no partial results).
 pub async fn read_chunks<R: AsyncReadAt>(
     reader: &R,
@@ -35,81 +58,187 @@ pub async fn read_chunks<R: AsyncReadAt>(
     let offsets = manifest.col_chunk_byte_offset();
     let sizes = manifest.col_chunk_byte_size();
 
-    // Resolve chunk IDs to (chunk_id, byte_span).
     let mut entries: Vec<(ChunkId, Span<u64>)> = chunk_ids
         .iter()
+        .unique()
         .map(|&id| -> Result<_, CodecError> {
             let row = manifest
                 .chunk_row(id)
                 .ok_or(CodecError::ChunkNotInManifest { chunk_id: id })?;
-            Ok((id, Span::from_start_len(offsets[row], sizes[row])))
+            let (start, len) = (offsets[row], sizes[row]);
+            // Merging adds span ends, so each must fit.
+            if start.checked_add(len).is_none() {
+                return Err(CodecError::InvalidChunkSpan {
+                    chunk_id: id,
+                    start,
+                    len,
+                });
+            }
+            Ok((id, Span::from_start_len(start, len)))
         })
         .try_collect()?;
-
-    if entries.is_empty() {
-        return Ok(Vec::new());
-    }
-
-    // Sort by offset for sequential I/O.
     entries.sort_by_key(|&(_, span)| span.start);
+    let spans: Vec<Span<u64>> = entries.iter().map(|&(_, span)| span).collect();
 
-    // Merge nearby spans into coalesced reads.
-    let groups = coalesce_spans(&entries);
+    let max_gap = rrd::calculate_optimal_gap_size(spans.iter().copied(), None);
+    let concurrency = rrd::calculate_adaptive_concurrency(spans.iter().copied());
+    #[cfg(target_arch = "wasm32")]
+    let concurrency = concurrency.min(MAX_WEB_CONCURRENCY);
 
-    let mut result = Vec::with_capacity(entries.len());
+    let merged: Vec<(Span<u64>, Span<usize>)> =
+        rrd::coalesce(spans.iter().copied(), max_gap, rrd::MAX_COALESCED_BYTES).collect();
+    re_log::trace!(
+        "Reading {} spans as {} merged reads, gap={max_gap}, concurrency={concurrency}",
+        spans.len(),
+        merged.len()
+    );
 
-    for group in &groups {
-        // Read the entire merged span in one I/O call.
-        let buf = reader.read_exact_at(group.byte_span).await?;
+    let mut chunks: Vec<Option<Arc<Chunk>>> = vec![None; entries.len()];
+    let mut reads = futures::stream::iter(merged)
+        .map(|(range, indices)| read_merged(reader, &spans, range, indices))
+        .buffer_unordered(concurrency);
+    let mut reads_done = false;
+    let mut waiting: VecDeque<Vec<SpanBuffer>> = VecDeque::new();
+    let mut decoding = FuturesUnordered::new();
+    let mut undecoded_bytes = 0;
 
-        // Slice out individual chunks and decode them.
-        for &(_chunk_id, chunk_span) in &entries[group.entry_span.range()] {
-            let local_span = Span::from_start_len(
-                usize::try_from(chunk_span.start - group.byte_span.start)?,
-                usize::try_from(chunk_span.len)?,
-            );
-            let chunk = {
-                re_tracing::profile_scope!("decode_chunk_from_bytes");
-                decode_chunk_from_bytes(buf.slice(local_span.range()))?
-            };
-            result.push(Arc::new(chunk));
-        }
-    }
+    std::future::poll_fn(|cx| {
+        loop {
+            while decoding.len() < MAX_CONCURRENT_DECODES
+                && let Some(buffers) = waiting.pop_front()
+            {
+                let requested = buffers
+                    .into_iter()
+                    .map(|buffer| {
+                        let (id, _) = entries.get(buffer.index).ok_or_else(|| {
+                            std::io::Error::other(format!(
+                                "read a buffer for unknown span {}",
+                                buffer.index
+                            ))
+                        })?;
+                        Ok((*id, buffer))
+                    })
+                    .collect::<Result<Vec<_>, CodecError>>()?;
+                decoding.push(decode_requested(requested));
+            }
 
-    Ok(result)
-}
+            let mut progressed = false;
 
-/// A contiguous byte range covering one or more chunk spans.
-struct CoalescedSpan {
-    byte_span: Span<u64>,
+            if !reads_done && undecoded_bytes < MAX_UNDECODED_BYTES {
+                match reads.poll_next_unpin(cx) {
+                    Poll::Ready(Some(buffers)) => {
+                        let buffers = buffers?;
+                        undecoded_bytes += buffers.iter().map(|b| b.bytes.len()).sum::<usize>();
+                        waiting.push_back(buffers);
+                        progressed = true;
+                    }
+                    Poll::Ready(None) => {
+                        reads_done = true;
+                        progressed = true;
+                    }
+                    Poll::Pending => {}
+                }
+            }
 
-    /// Which entries (index range into the sorted entries slice) this span covers.
-    entry_span: Span<usize>,
-}
+            match decoding.poll_next_unpin(cx) {
+                Poll::Ready(Some(decoded)) => {
+                    let (num_bytes, batch) = decoded?;
+                    undecoded_bytes -= num_bytes;
+                    for (index, chunk) in batch {
+                        chunks[index] = Some(chunk);
+                    }
+                    progressed = true;
+                }
+                Poll::Ready(None) if reads_done && waiting.is_empty() => {
+                    return Poll::Ready(Ok::<_, CodecError>(()));
+                }
+                Poll::Ready(None) | Poll::Pending => {}
+            }
 
-/// Merge chunk spans that are adjacent or within [`MERGE_GAP_BYTES`] of each other.
-/// Input must be sorted by offset.
-fn coalesce_spans(entries: &[(ChunkId, Span<u64>)]) -> Vec<CoalescedSpan> {
-    let mut groups: Vec<CoalescedSpan> = Vec::new();
-
-    for (i, &(_id, span)) in entries.iter().enumerate() {
-        if let Some(last) = groups.last_mut() {
-            let last_end = last.byte_span.end();
-            if span.start <= last_end + MERGE_GAP_BYTES {
-                // Extend the current group.
-                last.byte_span.len = span.end().max(last_end) - last.byte_span.start;
-                last.entry_span.len = i + 1 - last.entry_span.start;
-                continue;
+            if !progressed {
+                return Poll::Pending;
             }
         }
-        // Start a new group.
-        groups.push(CoalescedSpan {
-            byte_span: span,
-            entry_span: Span::from_start_len(i, 1),
-        });
-    }
+    })
+    .await?;
 
-    groups
+    chunks
+        .into_iter()
+        .enumerate()
+        .map(|(index, chunk)| {
+            chunk.ok_or_else(|| std::io::Error::other(format!("span {index} was not read")).into())
+        })
+        .collect()
+}
+
+/// The bytes of one requested span, tagged with its index in the sorted spans.
+struct SpanBuffer {
+    index: usize,
+    bytes: bytes::Bytes,
+}
+
+/// Read the merged `range` once and slice it into the buffers of the spans at `indices`.
+async fn read_merged<R: AsyncReadAt>(
+    reader: &R,
+    spans: &[Span<u64>],
+    range: Span<u64>,
+    indices: Span<usize>,
+) -> std::io::Result<Vec<SpanBuffer>> {
+    let buf = reader.read_exact_at(range).await?;
+    if buf.len() as u64 != range.len {
+        return Err(std::io::Error::new(
+            std::io::ErrorKind::UnexpectedEof,
+            format!(
+                "read {} of {} bytes at {}",
+                buf.len(),
+                range.len,
+                range.start
+            ),
+        ));
+    }
+    indices
+        .range()
+        .map(|index| {
+            let in_read = spans[index]
+                .sub(range.start)
+                .try_cast::<usize>()
+                .ok_or_else(|| {
+                    std::io::Error::new(std::io::ErrorKind::InvalidInput, "span exceeds usize")
+                })?;
+            Ok(SpanBuffer {
+                index,
+                bytes: buf.slice(in_read.range()),
+            })
+        })
+        .collect()
+}
+
+/// Decode each buffer off the async workers, checking that it holds the chunk it was read for.
+///
+/// Returns how many raw bytes it decoded, with each chunk and the index of its span.
+async fn decode_requested(
+    requested: Vec<(ChunkId, SpanBuffer)>,
+) -> Result<(usize, Vec<(usize, Arc<Chunk>)>), CodecError> {
+    let num_bytes = requested.iter().map(|(_, buffer)| buffer.bytes.len()).sum();
+    let chunks = re_async::spawn_blocking(move || {
+        requested
+            .into_iter()
+            .map(|(id, SpanBuffer { index, bytes })| {
+                re_tracing::profile_scope!("decode_chunk_from_bytes");
+                let chunk = decode_chunk_from_bytes(bytes)?;
+                if chunk.id() != id {
+                    return Err(CodecError::ChunkIdMismatch {
+                        expected: id,
+                        found: chunk.id(),
+                    });
+                }
+                Ok((index, Arc::new(chunk)))
+            })
+            .collect::<Result<Vec<_>, CodecError>>()
+    })
+    .await
+    .map_err(std::io::Error::other)??;
+    Ok((num_bytes, chunks))
 }
 
 /// Decode a chunk from raw protobuf `ArrowMsg` bytes.
@@ -159,6 +288,48 @@ mod tests {
         }
     }
 
+    /// A manifest row that points at another chunk's message must not pass that chunk off as
+    /// the requested one.
+    #[test]
+    fn test_read_chunks_rejects_a_row_pointing_at_another_chunk() {
+        use arrow::array::{ArrayRef, UInt64Array};
+
+        let chunks = make_test_chunks(2);
+        let (rrd, store_id) = encode_test_rrd(&chunks);
+        let file = File::open(rrd.path()).unwrap();
+        let footer = futures::executor::block_on(crate::read_rrd_footer(&file))
+            .unwrap()
+            .unwrap();
+        let mut raw = footer.manifests[&store_id].clone();
+
+        // Point row 1 at the span of row 0.
+        let schema = raw.data.schema();
+        let mut columns = raw.data.columns().to_vec();
+        for name in ["chunk_byte_offset", "chunk_byte_size"] {
+            let index = schema.index_of(name).unwrap();
+            let values = columns[index]
+                .as_any()
+                .downcast_ref::<UInt64Array>()
+                .unwrap();
+            let first = values.value(0);
+            columns[index] = Arc::new(UInt64Array::from(vec![first, first])) as ArrayRef;
+        }
+        raw.data = arrow::array::RecordBatch::try_new_with_options(
+            schema,
+            columns,
+            &arrow::array::RecordBatchOptions::new().with_row_count(Some(2)),
+        )
+        .unwrap();
+        let manifest = RrdManifest::try_new(&raw).unwrap();
+
+        let second = manifest.col_chunk_ids()[1];
+        let result = futures::executor::block_on(read_chunks(&file, &manifest, &[second]));
+        assert!(
+            matches!(result, Err(CodecError::ChunkIdMismatch { expected, .. }) if expected == second),
+            "{result:?}"
+        );
+    }
+
     #[test]
     fn test_read_chunks_subset() {
         let chunks = make_test_chunks(5);
@@ -196,73 +367,6 @@ mod tests {
             matches!(result, Err(crate::CodecError::ChunkNotInManifest { .. })),
             "Expected ChunkNotInManifest error, got: {result:?}"
         );
-    }
-
-    /// Shorthand for tests.
-    fn span(start: u64, len: u64) -> Span<u64> {
-        Span { start, len }
-    }
-
-    #[test]
-    fn test_coalesce_spans_single_group() {
-        // All entries within MERGE_GAP_BYTES of each other → one group.
-        let entries = vec![
-            (ChunkId::new(), span(100, 50)),
-            (ChunkId::new(), span(150, 50)), // adjacent
-            (ChunkId::new(), span(200, 50)), // adjacent
-        ];
-        let groups = coalesce_spans(&entries);
-        assert_eq!(groups.len(), 1);
-        assert_eq!(groups[0].byte_span, span(100, 150)); // 100..250
-        assert_eq!(groups[0].entry_span, Span::from_start_len(0, 3));
-    }
-
-    #[test]
-    fn test_coalesce_spans_multiple_groups() {
-        // Two clusters separated by more than MERGE_GAP_BYTES.
-        let gap = MERGE_GAP_BYTES + 1;
-        let entries = vec![
-            (ChunkId::new(), span(0, 100)),
-            (ChunkId::new(), span(100, 100)), // adjacent to first → same group
-            (ChunkId::new(), span(200 + gap, 100)), // far from second → new group
-            (ChunkId::new(), span(200 + gap + 100, 50)), // adjacent to third → same group
-        ];
-        let groups = coalesce_spans(&entries);
-        assert_eq!(groups.len(), 2);
-
-        assert_eq!(groups[0].byte_span, span(0, 200)); // 0..200
-        assert_eq!(groups[0].entry_span, Span::from_start_len(0, 2));
-
-        assert_eq!(groups[1].byte_span, span(200 + gap, 150)); // (200+gap)..(200+gap+150)
-        assert_eq!(groups[1].entry_span, Span::from_start_len(2, 2));
-    }
-
-    #[test]
-    fn test_coalesce_spans_merge_gap_boundary() {
-        // Exactly at MERGE_GAP_BYTES → should still merge.
-        let entries = vec![
-            (ChunkId::new(), span(0, 100)),
-            (ChunkId::new(), span(100 + MERGE_GAP_BYTES, 50)), // gap == MERGE_GAP_BYTES → merged
-        ];
-        let groups = coalesce_spans(&entries);
-        assert_eq!(groups.len(), 1);
-        assert_eq!(groups[0].byte_span, span(0, 100 + MERGE_GAP_BYTES + 50));
-        assert_eq!(groups[0].entry_span, Span::from_start_len(0, 2));
-
-        // One byte beyond → separate groups.
-        let entries = vec![
-            (ChunkId::new(), span(0, 100)),
-            (ChunkId::new(), span(100 + MERGE_GAP_BYTES + 1, 50)),
-        ];
-        let groups = coalesce_spans(&entries);
-        assert_eq!(groups.len(), 2);
-    }
-
-    #[test]
-    fn test_coalesce_spans_empty() {
-        let entries: Vec<(ChunkId, Span<u64>)> = vec![];
-        let groups = coalesce_spans(&entries);
-        assert!(groups.is_empty());
     }
 
     /// The footer's byte spans must point at whatever was actually written, whether or not the

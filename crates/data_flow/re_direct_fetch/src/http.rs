@@ -323,7 +323,9 @@ pub struct FetchedRange {
 /// decoding them.
 ///
 /// `range_start` is where the requested range starts in the object.
-/// `segment_id` names the segment in a [`crate::DirectFetchErrorKind::SourceChanged`] error.
+/// Fails with [`crate::DirectFetchErrorKind::SourceChanged`] before reading the body if the
+/// response describes another version than `expected`, or another size than `expected_size`.
+/// `segment_id` names the segment in that error.
 /// `http_client` must have a connection pool of its own, like [`DIRECT_FETCH_HTTP_CLIENT`],
 /// because the request is sent on the current runtime.
 pub async fn fetch_range_bytes(
@@ -331,6 +333,8 @@ pub async fn fetch_range_bytes(
     request: reqwest::Request,
     range_start: u64,
     layout: RangeLayout,
+    expected: &ObjectVersion,
+    expected_size: Option<u64>,
     segment_id: Option<&SegmentId>,
 ) -> Result<FetchedRange, DirectFetchError> {
     #[expect(clippy::disallowed_methods)] // The caller guarantees a connection pool of its own.
@@ -338,7 +342,7 @@ pub async fn fetch_range_bytes(
 
     let span = Span::from_start_len(range_start, layout.total_len() as u64);
     let RangeResponseHead { version, .. } =
-        check_range_response(&response, span, &ObjectVersion::default(), None, segment_id)?;
+        check_range_response(&response, span, expected, expected_size, segment_id)?;
     let source_url = response.url().clone();
 
     // A short body is worth retrying, a long one will not get better.
@@ -529,7 +533,16 @@ mod tests {
     ) -> Result<FetchedRange, DirectFetchError> {
         let client = re_http::test_client();
         let request = client.get(url).build().unwrap();
-        fetch_range_bytes(&client, request, range_start, layout(spans), None).await
+        fetch_range_bytes(
+            &client,
+            request,
+            range_start,
+            layout(spans),
+            &ObjectVersion::default(),
+            None,
+            None,
+        )
+        .await
     }
 
     #[tokio::test]
