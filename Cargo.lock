@@ -12852,7 +12852,6 @@ dependencies = [
  "rayon",
  "re_agent_tools",
  "re_arrow_util",
- "re_async",
  "re_audio",
  "re_byte_size",
  "re_capabilities",

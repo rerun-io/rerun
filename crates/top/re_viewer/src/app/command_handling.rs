@@ -2073,12 +2073,12 @@ fn save_blueprint(
 
 // TODO(emilk): unify this with `ViewerContext::save_file_dialog`
 #[allow(clippy::allow_attributes, clippy::needless_pass_by_ref_mut)] // `app` is only used on native
-#[allow(clippy::unnecessary_wraps)] // cannot return error on web
+#[cfg_attr(target_arch = "wasm32", expect(clippy::needless_pass_by_value))] // `file_name` and `title` are only consumed on native
 fn save_entity_db(
     #[allow(clippy::allow_attributes, unused_variables)] app: &mut AppCore, // only used on native
     snapshot: crate::saving::RrdSnapshot,
     file_name: String,
-    title: String,
+    #[allow(clippy::allow_attributes, unused_variables)] title: String, // only used on native
 ) -> anyhow::Result<()> {
     re_tracing::profile_function!();
 
@@ -2087,13 +2087,11 @@ fn save_entity_db(
     cfg_select! {
         target_arch = "wasm32" => {
             // Web
-            re_async::spawn_local(async move {
-                if let Err(err) =
-                    async_save_dialog(version, &file_name, &title, messages.into_iter()).await
-                {
-                    re_log::error!("File saving failed: {err}");
-                }
-            });
+            let options = re_log_encoding::rrd::EncodingOptions::PROTOBUF_COMPRESSED;
+            let mut bytes = Vec::new();
+            re_log_encoding::Encoder::encode_into(version, options, messages, &mut bytes)?;
+            re_web::browser::download_file(&file_name, &bytes)?;
+            re_log::info!("Started downloading {file_name:?}.");
         }
         _ => {
             // Native
@@ -2114,29 +2112,4 @@ fn save_entity_db(
     }
 
     Ok(())
-}
-
-#[cfg(target_arch = "wasm32")]
-async fn async_save_dialog(
-    rrd_version: re_build_info::CrateVersion<'static>,
-    file_name: &str,
-    title: &str,
-    messages: impl Iterator<Item = re_chunk::ChunkResult<re_log_msg::LogMsg>>,
-) -> anyhow::Result<()> {
-    use anyhow::Context as _;
-
-    let file_handle = rfd::AsyncFileDialog::new()
-        .set_file_name(file_name)
-        .set_title(title)
-        .save_file()
-        .await;
-
-    let Some(file_handle) = file_handle else {
-        return Ok(()); // aborted
-    };
-
-    let options = re_log_encoding::rrd::EncodingOptions::PROTOBUF_COMPRESSED;
-    let mut bytes = Vec::new();
-    re_log_encoding::Encoder::encode_into(rrd_version, options, messages, &mut bytes)?;
-    file_handle.write(&bytes).await.context("Failed to save")
 }
