@@ -569,6 +569,7 @@ mod tests {
     use re_log_types::hash::Hash64;
     use re_sdk_types::encodings::ColorModel;
     use re_sdk_types::image::ImageChannelType;
+    use re_sdk_types::tensor_data::TensorElement;
 
     use super::ImageInfo;
     use crate::image_info::StoredBlobCacheKey;
@@ -632,5 +633,16 @@ mod tests {
         } else {
             panic!("Expected ImageLuma8, got {dynamic_image:?}");
         }
+    }
+
+    #[test]
+    fn test_get_xyc_reads_every_pixel() {
+        let image_info = new_2x2_image_info(ColorModel::L, &[1_u16, 42_u16, 69_u16, 137_u16]);
+
+        let values = [[0, 0], [1, 0], [0, 1], [1, 1]].map(|[x, y]| image_info.get_xyc(x, y, 0));
+        assert_eq!(
+            values,
+            [1, 42, 69, 137].map(|value| Some(TensorElement::U16(value)))
+        );
     }
 }
