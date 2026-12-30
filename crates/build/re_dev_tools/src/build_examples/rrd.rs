@@ -7,7 +7,7 @@ use rayon::prelude::{IntoParallelIterator as _, ParallelIterator as _};
 
 use super::{Channel, Example, Install, wait_for_output};
 
-/// Collect examples in the repository and run them to produce `.rrd` files.
+/// Run examples in the repository and collect their requested `.rrd` outputs.
 #[derive(argh::FromArgs)]
 #[argh(subcommand, name = "rrd")]
 pub struct Rrd {
@@ -56,15 +56,15 @@ impl Rrd {
         examples.sort_by(|a, b| a.name.cmp(&b.name));
 
         let progress = MultiProgress::new();
-        let results: Vec<anyhow::Result<PathBuf>> = examples
+        let results: Vec<_> = examples
             .into_par_iter()
-            .map(|example| example.build_rrd(&progress, &output_dir))
+            .map(|example| example.run_for_ci(&progress, &output_dir))
             .collect();
 
         let mut num_failed = 0;
         for result in results {
             match result {
-                Ok(rrd_path) => {
+                Ok(Some(rrd_path)) => {
                     if let Ok(metadata) = std::fs::metadata(&rrd_path) {
                         println!(
                             "Output: {} ({})",
@@ -76,6 +76,7 @@ impl Rrd {
                         num_failed += 1;
                     }
                 }
+                Ok(None) => {}
                 Err(err) => {
                     eprintln!("{err}");
                     num_failed += 1;
@@ -91,16 +92,27 @@ impl Rrd {
 }
 
 impl Example {
-    fn build_rrd(self, progress: &MultiProgress, output_dir: &Path) -> anyhow::Result<PathBuf> {
+    fn ci_command(&self, rrd_path: &Path) -> Command {
+        let mut cmd = Command::new("python3");
+        cmd.arg("-m").arg(&self.name);
+        if !self.skip_rrd {
+            cmd.arg("--save").arg(rrd_path);
+        }
+        cmd.args(&self.script_args);
+        cmd
+    }
+
+    fn run_for_ci(
+        self,
+        progress: &MultiProgress,
+        output_dir: &Path,
+    ) -> anyhow::Result<Option<PathBuf>> {
         let tempdir = tempfile::tempdir()?;
 
         let initial_rrd_path = tempdir.path().join(&self.name).with_extension("rrd");
 
         {
-            let mut cmd = Command::new("python3");
-            cmd.arg("-m").arg(&self.name);
-            cmd.arg("--save").arg(&initial_rrd_path);
-            cmd.args(self.script_args);
+            let mut cmd = self.ci_command(&initial_rrd_path);
 
             // Configure flushing so that:
             // * the resulting file size is deterministic
@@ -121,6 +133,10 @@ impl Example {
             wait_for_output(cmd, &self.name, progress)?;
         }
 
+        if self.skip_rrd {
+            return Ok(None);
+        }
+
         // Now run optimization on the result:
         let final_rrd_path = output_dir.join(&self.name).with_extension("rrd");
 
@@ -135,6 +151,36 @@ impl Example {
 
         wait_for_output(cmd, &format!("{} optimization", self.name), progress)?;
 
-        Ok(final_rrd_path)
+        Ok(Some(final_rrd_path))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::ffi::OsStr;
+
+    use super::{Example, Path};
+    use crate::build_examples::Language;
+
+    #[test]
+    fn ci_command_only_passes_save_for_recording_examples() -> anyhow::Result<()> {
+        let workspace_root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..");
+        let rrd_path = Path::new("example.rrd");
+        let server = Example::load(&workspace_root, "server_tables", Language::Python)?
+            .ok_or_else(|| anyhow::anyhow!("missing server_tables example"))?;
+        let clock = Example::load(&workspace_root, "clock", Language::Python)?
+            .ok_or_else(|| anyhow::anyhow!("missing clock example"))?;
+
+        let server_cmd = server.ci_command(rrd_path);
+        let clock_cmd = clock.ci_command(rrd_path);
+        assert_eq!(
+            server_cmd.get_args().collect::<Vec<_>>(),
+            ["-m", "server_tables"].map(OsStr::new),
+        );
+        assert_eq!(
+            clock_cmd.get_args().collect::<Vec<_>>(),
+            ["-m", "clock", "--save", "example.rrd"].map(OsStr::new),
+        );
+        Ok(())
     }
 }

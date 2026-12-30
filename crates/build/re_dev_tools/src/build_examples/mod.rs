@@ -9,6 +9,8 @@
 //!
 //! An example may also specify args to be run with via the frontmatter
 //! `build_args` string array.
+//! Examples that do not produce a recording can set `skip_rrd = true` to run
+//! without a `--save` argument or an RRD artifact.
 
 mod example;
 mod install;
