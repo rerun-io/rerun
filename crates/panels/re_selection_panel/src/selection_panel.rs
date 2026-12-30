@@ -1053,10 +1053,19 @@ fn container_children(
         return;
     };
 
+    let container_visible =
+        is_contents_and_ancestors_visible(viewport, &Contents::Container(*container_id));
+
     let show_content = |ui: &mut egui::Ui| {
         let mut has_child = false;
         for child_contents in &container.contents {
-            has_child |= show_list_item_for_container_child(ctx, viewport, ui, child_contents);
+            has_child |= show_list_item_for_container_child(
+                ctx,
+                viewport,
+                ui,
+                child_contents,
+                container_visible,
+            );
         }
 
         if !has_child {
@@ -1076,6 +1085,22 @@ fn container_children(
             },
         )
         .show(ui, show_content);
+}
+
+/// Whether the contents and all of its ancestor containers are visible.
+///
+/// This is the same rule the blueprint tree uses to show contents as hidden.
+fn is_contents_and_ancestors_visible(viewport: &ViewportBlueprint, contents: &Contents) -> bool {
+    let mut contents = *contents;
+    loop {
+        if !viewport.is_contents_visible(&contents) {
+            return false;
+        }
+        match viewport.parent(&contents) {
+            Some(parent) => contents = Contents::Container(parent),
+            None => return true,
+        }
+    }
 }
 
 fn data_section_ui(item: &Item) -> Option<Box<dyn DataUi>> {
@@ -1530,12 +1555,15 @@ fn container_kind_selection_ui(
 // TODO(#4560): this code should be generic and part of re_data_ui
 /// Show a list item for a single container child.
 ///
+/// The child is shown as hidden if it, or any container above it, is hidden.
+///
 /// Return true if successful.
 fn show_list_item_for_container_child(
     ctx: &ViewerContext<'_>,
     viewport: &ViewportBlueprint,
     ui: &mut egui::Ui,
     child_contents: &Contents,
+    parent_visible: bool,
 ) -> bool {
     let mut remove_contents = false;
     let (item, list_item_content) = match child_contents {
@@ -1550,6 +1578,7 @@ fn show_list_item_for_container_child(
                 Item::View(*view_id),
                 list_item::LabelContent::new(view_name.as_ref())
                     .with_icon(view.class(ctx.view_class_registry()).icon())
+                    .subdued(!(parent_visible && view.visible))
                     .with_buttons(|ui| {
                         let response = ui
                             .small_icon_button(&icons::REMOVE, "Remove this view")
@@ -1573,6 +1602,7 @@ fn show_list_item_for_container_child(
                 Item::Container(*container_id),
                 list_item::LabelContent::new(container_name.as_ref())
                     .with_icon(icon_for_container_kind(&container.container_kind))
+                    .subdued(!(parent_visible && container.visible))
                     .with_buttons(|ui| {
                         let response = ui
                             .small_icon_button(&icons::REMOVE, "Remove this container")
@@ -1617,6 +1647,7 @@ mod tests {
     use re_log_types::TimeType;
     use re_log_types::example_components::{MyPoint, MyPoints};
     use re_sdk_types::archetypes;
+    use re_sdk_types::blueprint::archetypes as blueprint_archetypes;
     use re_test_context::TestContext;
     use re_test_context::external::egui_kittest;
     use re_test_context::external::egui_kittest::kittest::{NodeT as _, Queryable as _};
@@ -1625,7 +1656,7 @@ mod tests {
     use re_viewer_context::{
         RecommendedView, TimeControlCommand, ViewClass as _, blueprint_timeline,
     };
-    use re_viewport_blueprint::ViewBlueprint;
+    use re_viewport_blueprint::{ContainerBlueprint, ViewBlueprint};
 
     use super::*;
 
@@ -2403,5 +2434,76 @@ mod tests {
             ContainerKind::Vertical,
             "clicking a disabled kind should not change the kind"
         );
+    }
+
+    /// Contents are visible only if they and all their ancestor containers are visible.
+    #[test]
+    fn contents_and_ancestors_visibility() {
+        // Root container with two views and an inner container holding one view.
+        let check = |hide_view: bool, hide_inner: bool, hide_root: bool, expected: [bool; 4]| {
+            let mut test_context = TestContext::new();
+
+            let mut view = ViewBlueprint::new_with_root_wildcard(TestView::identifier());
+            let sibling = ViewBlueprint::new_with_root_wildcard(TestView::identifier());
+            let inner_view = ViewBlueprint::new_with_root_wildcard(TestView::identifier());
+            view.visible = !hide_view;
+
+            let inner = ContainerBlueprint {
+                contents: vec![Contents::View(inner_view.id)],
+                visible: !hide_inner,
+                ..Default::default()
+            };
+            let root = ContainerBlueprint {
+                contents: vec![
+                    Contents::View(view.id),
+                    Contents::View(sibling.id),
+                    Contents::Container(inner.id),
+                ],
+                visible: !hide_root,
+                ..Default::default()
+            };
+
+            test_context.with_blueprint_ctx(|ctx, _| {
+                for view in [&view, &sibling, &inner_view] {
+                    view.save_to_blueprint_store(&ctx);
+                }
+                for container in [&inner, &root] {
+                    container.save_to_blueprint_store(&ctx);
+                }
+                ctx.save_blueprint_archetype(
+                    re_viewport_blueprint::VIEWPORT_PATH.into(),
+                    &blueprint_archetypes::ViewportBlueprint::new()
+                        .with_root_container(root.id)
+                        .with_auto_layout(false)
+                        .with_auto_views(false),
+                );
+            });
+            test_context.handle_system_commands(&egui::Context::default());
+
+            let viewport = ViewportBlueprint::from_db(
+                test_context.active_blueprint(),
+                &LatestAtQuery::latest(blueprint_timeline()),
+            );
+            assert_eq!(viewport.views.len(), 3);
+            assert_eq!(viewport.containers.len(), 2);
+
+            let actual = [
+                Contents::View(view.id),
+                Contents::View(sibling.id),
+                Contents::Container(inner.id),
+                Contents::View(inner_view.id),
+            ]
+            .map(|contents| is_contents_and_ancestors_visible(&viewport, &contents));
+            assert_eq!(
+                actual, expected,
+                "hide_view={hide_view}, hide_inner={hide_inner}, hide_root={hide_root}; \
+                 [view, sibling, inner container, inner view]"
+            );
+        };
+
+        check(false, false, false, [true, true, true, true]);
+        check(true, false, false, [false, true, true, true]);
+        check(false, true, false, [true, true, false, false]);
+        check(false, false, true, [false, false, false, false]);
     }
 }
