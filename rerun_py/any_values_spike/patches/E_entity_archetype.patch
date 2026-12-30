@@ -1,0 +1,365 @@
+--- a/rerun_py/rerun_sdk/rerun/_log.py
++++ b/rerun_py/rerun_sdk/rerun/_log.py
+@@ -184,11 +184,13 @@
+     instanced: dict[ComponentDescriptor, pa.Array] = {}
+ 
+     descriptors = [comp.component_descriptor() for comp in components]
+-    arrow_arrays = [comp.as_arrow_array() for comp in components]
+ 
+     if isinstance(entity_path, list):
+         entity_path = bindings.new_entity_path([str(part) for part in entity_path])
+ 
++    from .any_batch_value import resolve_batch
++
++    arrow_arrays = [resolve_batch(comp, entity_path, recording) for comp in components]
+     added = set()
+ 
+     for descr, array in zip(descriptors, arrow_arrays, strict=False):
+--- a/rerun_py/rerun_sdk/rerun/_send_columns.py
++++ b/rerun_py/rerun_sdk/rerun/_send_columns.py
+@@ -245,7 +245,17 @@
+         If None, use the global default from `rerun.strict_mode()`
+ 
+     """
+-    timelines_args, columns_args = build_column_args(indexes, columns)
++    from .any_batch_value import AnyBatchValue
++
++    resolved = []
++    for column in columns:
++        batch = column.component_batch
++        if isinstance(batch, AnyBatchValue):
++            batch.pa_array = batch.resolve(entity_path, recording)
++            if batch.pa_array is None:
++                continue
++        resolved.append(column)
++    timelines_args, columns_args = build_column_args(indexes, resolved)
+ 
+     bindings.send_arrow_chunk(
+         entity_path,
+--- a/rerun_py/rerun_sdk/rerun/any_batch_value.py
++++ b/rerun_py/rerun_sdk/rerun/any_batch_value.py
+@@ -1,8 +1,7 @@
+ from __future__ import annotations
+ 
+ from collections.abc import Iterable, Sized
+-from dataclasses import dataclass
+-from typing import Any, Protocol, TypeAlias, cast
++from typing import TYPE_CHECKING, Any, Protocol, TypeAlias, cast
+ 
+ import numpy as np
+ import numpy.typing as npt
+@@ -12,7 +11,13 @@
+ from rerun._baseclasses import ComponentDescriptor
+ 
+ from ._baseclasses import ComponentBatchLike, ComponentColumn
++import rerun_bindings as bindings
++
+ from .error_utils import _send_warning_or_raise, catch_and_log_exceptions, strict_mode as strict_mode
++
++
++if TYPE_CHECKING:
++    from .recording_stream import RecordingStream
+ 
+ 
+ class _SupportsDLPack(Protocol):
+@@ -34,173 +39,79 @@
+ """
+ 
+ 
+-@dataclass(frozen=True)
+-class ArrowTypeOnly:
+-    """Arrow type inferred directly from the input (dlpack, string, scalar)."""
+-
+-    pa_type: pa.DataType
+-
+-
+-@dataclass(frozen=True)
+-class NumpyArrowType:
+-    """Arrow type inferred via numpy fallback, retaining the numpy dtype for future conversions."""
+-
+-    np_type: np.dtype[Any]
+-    pa_type: pa.DataType
+-
+-
+-TypeRegistryValue = ArrowTypeOnly | NumpyArrowType
+-
+-
+ class TypeRegistry:
+-    """
+-    Registry that caches the inferred Arrow type for dynamic components.
+-
+-    Rerun requires that a given component only takes on a single type. This registry
+-    records the type inferred on first log and reuses it for subsequent logs. A warning
+-    is emitted if a component's type changes.
+-    """
++    """Remembers the Arrow type of each dynamic component. The first type wins."""
+ 
+     def __init__(self) -> None:
+-        self._entries: dict[ComponentDescriptor, TypeRegistryValue] = {}
+-
+-    def get(self, descriptor: ComponentDescriptor, *, expect_column: bool = False) -> TypeRegistryValue | None:
+-        entry = self._entries.get(descriptor)
+-        if entry is not None and expect_column:
+-            # The stored type had its outer list<> stripped during column-mode registration.
+-            # Re-wrap so the parsing chain receives the correct list type for list-of-lists data.
+-            return ArrowTypeOnly(pa.list_(entry.pa_type))
+-        return entry
+-
+-    def register(self, descriptor: ComponentDescriptor, new: TypeRegistryValue, *, expect_column: bool = False) -> None:
+-        # In column mode, the outer list dimension represents rows, not part of the data type.
+-        if expect_column and pa.types.is_list(new.pa_type):
+-            new = ArrowTypeOnly(new.pa_type.value_type)
+-
+-        existing = self._entries.get(descriptor)
+-        if existing is not None and existing != new:
+-            _send_warning_or_raise(
+-                f"Type for '{descriptor}' changed from {existing} to {new}. "
+-                "Rerun requires that a given component only takes on a single type.",
+-                depth_to_user_code=3,
+-            )
+-        self._entries[descriptor] = new
++        self._types: dict[Any, pa.DataType] = {}
++
++    def conform(self, key: Any, array: pa.Array, *, is_column: bool = False, explicit: bool = False) -> pa.Array | None:
++        """Return `array` with the type remembered for `key`, or `None` if it has no type yet."""
++        inner = array.type.value_type if is_column and pa.types.is_list(array.type) else array.type
++        known = self._types.get(key)
++        if known is None:
++            if pa.types.is_null(inner) or (len(array) == 0 and not explicit):
++                return None
++            self._types[key] = inner
++            return array
++        if inner == known:
++            return array
++        return _convert(array, pa.list_(known) if is_column else known)
+ 
+ 
+ ANY_VALUE_TYPE_REGISTRY = TypeRegistry()
+ 
+ 
+-def _parse_arrow_array(
+-    value: ComponentValueLike,
+-    *,
+-    cached: TypeRegistryValue | None = None,
+-) -> tuple[pa.Array, TypeRegistryValue]:
+-    """
+-    Parse a value into an Arrow array, returning the array and its inferred type registry entry.
+-
+-    Registration in the type registry is the caller's responsibility.
+-
+-    Parameters
+-    ----------
+-    value:
+-        The value to convert.
+-    cached:
+-        The type previously registered for this component, which the value is converted to.
+-        If `None`, the type is inferred from the value.
+-
+-    """
+-    pa_type = cached.pa_type if cached is not None else None
+-    np_type = cached.np_type if isinstance(cached, NumpyArrowType) else None
+-
+-    possible_array = _try_parse_dlpack(value, pa_type=pa_type)
+-    if possible_array is not None:
+-        return possible_array
+-    possible_array = _try_parse_string(value, pa_type=pa_type)
+-    if possible_array is not None:
+-        return possible_array
+-    possible_array = _try_parse_scalar(value, pa_type=pa_type)
+-    if possible_array is not None:
+-        return possible_array
+-    return _fallback_parse(
+-        value,
+-        pa_type=pa_type,
+-        np_type=np_type,
+-    )
+-
+-
+-# numpy's `from_dlpack` stub wants its own DLPack protocol, which `hasattr` cannot narrow to.
+-def _try_parse_dlpack(
+-    value: Any,  # noqa: ANN401
+-    *,
+-    pa_type: pa.DataType | None = None,
+-) -> tuple[pa.Array, TypeRegistryValue] | None:
+-    # If the value has a __dlpack__ method, we can convert it to numpy without copy
+-    # then to arrow
+-    if hasattr(value, "__dlpack__"):
++def _infer_arrow_array(value: ComponentValueLike) -> pa.Array:
++    """Convert to the natural Arrow type of `value`, ignoring what was logged before."""
++    if hasattr(value, "__dlpack__") and not isinstance(value, np.ndarray):
+         try:
+-            pa_array: pa.Array = pa.array(np.from_dlpack(value), type=pa_type)
+-            return pa_array, ArrowTypeOnly(pa_array.type)
+-        except (ArrowInvalid, TypeError, BufferError):
+-            pass
+-    return None
+-
+-
+-def _try_parse_string(
+-    value: ComponentValueLike,
+-    *,
+-    pa_type: pa.DataType | None = None,
+-) -> tuple[pa.Array, TypeRegistryValue] | None:
+-    # Special case: strings are iterables so pyarrow will not
+-    # handle them properly
+-    if not isinstance(value, (str, bytes)):
++            value = np.from_dlpack(value)  # type: ignore[arg-type]
++        except (TypeError, BufferError, RuntimeError):
++            value = np.asarray(value)
++    # Passing the type for common Python scalars is ~20x faster than letting pyarrow infer it.
++    for py_type, pa_type in _SCALAR_TYPES:
++        if type(value) is py_type:
++            return pa.array([value], type=pa_type)
++    if isinstance(value, (list, tuple)):
+         try:
+-            pa_array = pa.array(value, type=pa_type)
+-            if strict_mode():
+-                assert pa_array.type != pa.null(), (
+-                    f"pa.array of value {value} and type {pa_type} resulted in type {pa_array.type}"
+-                )
+-
+-            return pa_array, ArrowTypeOnly(pa_array.type)
+-        except (ArrowInvalid, TypeError):
+-            pass
+-    return None
+-
+-
+-def _try_parse_scalar(
+-    value: ComponentValueLike,
+-    *,
+-    pa_type: pa.DataType | None = None,
+-) -> tuple[pa.Array, TypeRegistryValue] | None:
+-    try:
+-        pa_scalar = pa.scalar(value)
+-        pa_array = pa.array([pa_scalar], type=pa_type)
+-        return pa_array, ArrowTypeOnly(pa_array.type)
+-    except (ArrowInvalid, TypeError):
+-        pass
+-    return None
+-
+-
+-def _fallback_parse(
+-    value: ComponentValueLike,
+-    *,
+-    pa_type: pa.DataType | None = None,
+-    np_type: np.dtype[Any] | None = None,
+-) -> tuple[pa.Array, TypeRegistryValue]:
+-    # Fall back - use numpy which handles a wide variety of lists, tuples,
+-    # and mixtures of them and will turn into a well formed array
+-    np_value = np.atleast_1d(np.asarray(value, dtype=np_type))
+-    try:
+-        pa_array = pa.array(np_value, type=pa_type)
+-    except pa.lib.ArrowInvalid as e:
+-        raise ValueError(f"Cannot convert {np_value} to arrow array of type {pa_type}.") from e
+-    except pa.lib.ArrowNotImplementedError as e:
+-        if np_type is None:
+-            raise ValueError(
+-                f"Cannot convert value {value!r} to arrow array of type {pa_type}."
+-                " Inconsistent with previous type provided."
+-            ) from e
+-        raise
+-    return pa_array, NumpyArrowType(np_value.dtype, pa_array.type)
++            np_value = np.asarray(value)
++        except ValueError:
++            np_value = None  # Ragged lists
++        if np_value is not None and np_value.ndim == 1 and np_value.size > 0 and np_value.dtype.kind in "biuf":
++            return pa.array(np_value)
++        return pa.array(value)
++    if hasattr(value, "__arrow_c_array__"):
++        return pa.array(value)
++    if isinstance(value, np.generic) or hasattr(value, "__array__"):
++        return pa.array(np.atleast_1d(np.asarray(value)))
++    return pa.array(value) if hasattr(value, "__iter__") and not isinstance(value, (str, bytes)) else pa.array([value])
++
++
++_SCALAR_TYPES = ((float, pa.float64()), (int, pa.int64()), (str, pa.string()), (bool, pa.bool_()), (bytes, pa.binary()))
++
++
++def _convert(array: pa.Array, to: pa.DataType) -> pa.Array:
++    """Convert without losing information, or raise."""
++    if not _is_convertible(array.type, to):
++        raise ValueError(f"Cannot convert {array.type} to {to}. Inconsistent with previous type provided.")
++    return array.cast(to, safe=True)
++
++
++def _is_convertible(a: pa.DataType, b: pa.DataType) -> bool:
++    t = pa.types
++    if a == b or t.is_null(a):
++        return True
++    if t.is_list(a) or t.is_large_list(a) or t.is_fixed_size_list(a):
++        is_list = t.is_list(b) or t.is_large_list(b) or t.is_fixed_size_list(b)
++        return is_list and _is_convertible(a.value_type, b.value_type)
++    if t.is_integer(a):
++        return t.is_integer(b) or t.is_floating(b)
++    return (t.is_floating(a) and t.is_floating(b)) or (_is_text(a) and _is_text(b))
++
++
++def _is_text(a: pa.DataType) -> bool:
++    return pa.types.is_string(a) or pa.types.is_large_string(a)
+ 
+ 
+ class AnyBatchValue(ComponentBatchLike):
+@@ -271,24 +182,38 @@
+         self.pa_array: pa.Array | None = None
+ 
+         with catch_and_log_exceptions(f"Converting data for '{descriptor}'"):
++            self.deferred = descriptor.archetype is not None
++            self.is_column = expect_column
++            self.explicit = isinstance(value, pa.Array) or hasattr(value, "as_arrow_array")
+             if isinstance(value, pa.Array):
+-                self.pa_array = value
++                self.pa_array, self.is_column = value, False
+             elif value is not None and hasattr(value, "as_arrow_array"):
+-                self.pa_array = value.as_arrow_array()
++                self.pa_array, self.is_column = value.as_arrow_array(), False
+             else:
+-                cached = ANY_VALUE_TYPE_REGISTRY.get(descriptor, expect_column=expect_column)
+-                if cached is None:
+-                    if value is None or (isinstance(value, Sized) and len(value) == 0):
+-                        if not drop_untyped_nones:
+-                            raise ValueError(f"Cannot convert {value} to arrow array without an explicit type")
+-                    else:
+-                        self.pa_array, inferred = _parse_arrow_array(value, cached=cached)
+-                        ANY_VALUE_TYPE_REGISTRY.register(descriptor, inferred, expect_column=expect_column)
+-                else:
+-                    if value is None:
+-                        value = []
+-                    self.pa_array, inferred = _parse_arrow_array(value, cached=cached)
+-                    ANY_VALUE_TYPE_REGISTRY.register(descriptor, inferred, expect_column=expect_column)
++                try:
++                    self.pa_array = _infer_arrow_array([] if value is None else value)
++                except (pa.ArrowException, OverflowError) as e:
++                    raise ValueError(f"Cannot convert {value!r} to arrow: {e}") from e
++            if not self.deferred:
++                array, self.pa_array = self.pa_array, None
++                try:
++                    self.pa_array = ANY_VALUE_TYPE_REGISTRY.conform(descriptor, array, is_column=self.is_column, explicit=self.explicit)
++                except pa.ArrowException as e:
++                    raise ValueError(f"Cannot convert {value!r} to arrow: {e}") from e
++                if self.pa_array is None and not drop_untyped_nones:
++                    raise ValueError(f"Cannot convert {value} to arrow array without an explicit type")
++
++    def resolve(self, entity_path: str, recording: RecordingStream | None) -> pa.Array | None:
++        """Check the type against what this entity logged before. Call once the entity path is known."""
++        if not self.deferred or self.pa_array is None:
++            return self.pa_array
++        with catch_and_log_exceptions(f"Logging '{self.descriptor}' to '{entity_path}'"):
++            key = (bindings.get_recording_id(recording.to_native() if recording is not None else None), str(entity_path), self.descriptor)
++            try:
++                return ANY_VALUE_TYPE_REGISTRY.conform(key, self.pa_array, explicit=self.explicit)
++            except pa.ArrowException as e:
++                raise ValueError(str(e)) from e
++        return None
+ 
+     def is_valid(self) -> bool:
+         return self.pa_array is not None
+@@ -377,3 +302,9 @@
+             return ComponentColumn(inst.descriptor, inst, offsets=column_offsets)
+ 
+         return ComponentColumn(inst.descriptor, inst)
++
++
++def resolve_batch(batch: Any, entity_path: str, recording: RecordingStream | None) -> pa.Array | None:
++    """The array to log for `batch`, checked against its entity if it holds dynamic data."""
++    inner = getattr(batch, "_batch", batch)
++    return inner.resolve(entity_path, recording) if isinstance(inner, AnyBatchValue) else batch.as_arrow_array()
