@@ -82,6 +82,11 @@ impl Example {
             let mut cmd = Command::new("jupyter");
             cmd.arg("nbconvert");
             cmd.arg("--execute");
+            cmd.arg("--KernelManager.transport=ipc");
+            cmd.arg(format!(
+                "--KernelManager.ip={}",
+                tempdir.path().join("kernel").display()
+            ));
             cmd.arg("--to").arg("notebook");
             cmd.arg("--output-dir").arg(tempdir.path());
             cmd.arg(&notebook_path);
