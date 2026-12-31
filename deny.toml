@@ -79,7 +79,8 @@ deny = [
     "re_integration_test",
   ], reason = "Pulls in a GPL-3.0 crate so may only ever be used in tests." },
 
-  { name = "cef", reason = "Downloads about 160 MiB (1 GiB unpacked) at build time. The plan is to download CEF at run time instead." },
+  { name = "cef", reason = "Downloads about 160 MiB (1 GiB unpacked) at build time. The viewer downloads CEF at run time instead, via `re_cef`." },
+  { name = "cef-dll-sys", reason = "Downloads CEF at build time; use our fork `re_cef_dll_sys` with only `runtime-linking`." },
   { name = "cgmath", reason = "We use glam" },
   # `aws-lc-sys` gives `rustls` its post-quantum TLS key exchange (ML-KEM), which `ring` does not have.
   # It lists the `cmake` crate as a build dependency, but only runs CMake when its `cc` builder cannot build the target,
@@ -166,6 +167,14 @@ skip-tree = [
   { name = "windows-sys" }, # Impossible
   { name = "zerocopy" }, # Need to update re_rav1d
 ]
+
+# `re_cef_dll_sys` (our fork of `cef-dll-sys`) downloads CEF at build time, checked only against a hash from the same server,
+# unless `build-download` is off and `runtime-linking` is on.
+# The viewer downloads CEF at run time instead, against a hash compiled into the binary.
+[[bans.features]]
+crate = "re_cef_dll_sys"
+allow = ["runtime-linking"]
+exact = true
 
 [licenses]
 version = 2
