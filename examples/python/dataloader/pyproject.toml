@@ -22,10 +22,9 @@ isolated = true
 [tool.uv]
 # The example is flat scripts, not a wheel — skip project build, just sync deps.
 package = false
-# pyarrow 24.0.0 segfaults rerun on import.
-# Isolated examples don't inherit the workspace root's constraint-dependencies, so pin it here.
+# Isolated examples don't inherit the workspace root's uv settings, so pin pyarrow here.
 # pyarrow arrives transitively (via rerun-sdk), hence a constraint rather than a direct dependency.
-constraint-dependencies = ["pyarrow>=23.0.1,<24"]
+constraint-dependencies = ["pyarrow>=26.0.1,<27"]
 override-dependencies = ["pillow>=13.0.0,<14"]
 
 # Default `uv sync` uses the in-repo editable rerun-sdk (monorepo dev mode).

@@ -163,11 +163,10 @@ docs = [
 [tool.uv]
 package = false
 
-# pyarrow 24.0.0 ships an incomplete `py.typed` that breaks mypy on `pyarrow.compute.*`.
-# 23.x has no type stubs (so mypy leaves it untyped) and clears RUSTSEC/GHSA pyarrow alert >= 23.0.1.
-#
 # `pymdown-extensions` is transitive (mkdocs-material, mkdocstrings); pinned only to hold a security floor.
-constraint-dependencies = ["pyarrow>=23.0.1,<24", "pymdown-extensions>=11.0.0"]
+constraint-dependencies = ["pymdown-extensions>=11.0.0"]
+# uv locks all extras together, so without an override the `numpy1` extra would hold pyarrow below 26.
+override-dependencies = ["pyarrow>=26.0.1,<27"]
 
 [tool.uv.sources]
 rerun-sdk = { workspace = true }
