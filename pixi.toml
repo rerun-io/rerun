@@ -564,7 +564,7 @@ py-test-notebook = { cmd = "uvpy -m pytest -vv rerun_notebook/tests", depends-on
 ] }
 # Execute the example notebooks (Jupyter and marimo) headlessly; fails if any cell raises.
 py-run-notebooks = "uvpy scripts/ci/run_example_notebooks.py"
-py-bench = { cmd = "uvpy -m pytest --benchmark-only --benchmark-group-by=func --benchmark-sort=fullname", depends-on = [
+py-bench = { cmd = "uvpy -m pytest tests/python/log_benchmark --benchmark-only --benchmark-group-by=func --benchmark-sort=fullname", depends-on = [
   "py-build-release",
 ] }
 
