@@ -74,10 +74,27 @@ class DynamicArchetype(AsComponents):
            handling (e.g. RGBA color packing from Nx3/Nx4 arrays).
 
         Note: rerun requires that a given component only take on a single type.
-        The first type logged will be the type that is used for all future logs
-        of that component. The API will make a best effort to do type conversion
-        if supported by numpy and arrow. Any components that can't be converted
-        will result in a warning (or an exception in strict mode).
+        The first value logged decides the type, and later values are converted to it
+        if nothing is lost:
+
+        - integers to any integer or float type that can hold the value exactly
+        - floats to any float type, rounding if it is narrower
+        - text to text
+        - lists, if their elements can be converted
+        - dicts inside lists, if their fields can be converted; missing fields become null, new ones don't fit
+
+        Anything else, such as a fraction logged after an integer, is dropped with a warning.
+        Turn on [strict mode][rerun.set_strict_mode] in your tests to get an exception instead.
+
+        To choose the type yourself, pass an Arrow array:
+
+        ```python
+        rr.log("motor", rr.DynamicArchetype(archetype="Motor", components={"load": pa.array([0], pa.float64())}))
+        ```
+
+        Arrow arrays are logged as they are. Their type is neither checked nor remembered,
+        so pass an Arrow array of the same type every time you log that component.
+        An entity that ends up with two types for one component can't be queried.
 
         `None` values provide a particular challenge as they have no type
         information until after the component has been logged with a particular
@@ -90,14 +107,6 @@ class DynamicArchetype(AsComponents):
         You can change this behavior by setting `drop_untyped_nones` to `False`,
         but be aware that this will result in potential warnings (or exceptions
         in strict mode).
-
-        If you are want to inspect how your component will be converted to the
-        underlying arrow code, the following snippet is what is happening
-        internally:
-        ```
-        np_value = np.atleast_1d(np.array(value, copy=False))
-        pa_value = pa.array(value)
-        ```
 
         Parameters
         ----------
@@ -279,10 +288,31 @@ class DynamicArchetype(AsComponents):
            extension component.
 
         Note: rerun requires that a given component only take on a single type.
-        The first type logged will be the type that is used for all future logs
-        of that component. The API will make a best effort to do type conversion
-        if supported by numpy and arrow. Any components that can't be converted
-        will result in a warning (or an exception in strict mode).
+        The first value logged decides the type, and later values are converted to it
+        if nothing is lost:
+
+        - integers to any integer or float type that can hold the value exactly
+        - floats to any float type, rounding if it is narrower
+        - text to text
+        - lists, if their elements can be converted
+        - dicts inside lists, if their fields can be converted; missing fields become null, new ones don't fit
+
+        Anything else, such as a fraction logged after an integer, is dropped with a warning.
+        Turn on [strict mode][rerun.set_strict_mode] in your tests to get an exception instead.
+
+        To choose the type yourself, pass an Arrow array:
+
+        ```python
+        rr.send_columns(
+            "motor",
+            indexes=[rr.TimeColumn("step", sequence=[0, 1])],
+            columns=rr.DynamicArchetype.columns(archetype="Motor", components={"load": pa.array([0, 1], pa.float64())}),
+        )
+        ```
+
+        Arrow arrays are logged as they are. Their type is neither checked nor remembered,
+        so pass an Arrow array of the same type every time you log that component.
+        An entity that ends up with two types for one component can't be queried.
 
         `None` values provide a particular challenge as they have no type
         information until after the component has been logged with a particular
@@ -295,14 +325,6 @@ class DynamicArchetype(AsComponents):
         You can change this behavior by setting `drop_untyped_nones` to `False`,
         but be aware that this will result in potential warnings (or exceptions
         in strict mode).
-
-        If you are want to inspect how your component will be converted to the
-        underlying arrow code, the following snippet is what is happening
-        internally:
-        ```
-        np_value = np.atleast_1d(np.array(value, copy=False))
-        pa_value = pa.array(value)
-        ```
 
         Parameters
         ----------
