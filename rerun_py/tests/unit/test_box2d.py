@@ -116,6 +116,12 @@ def test_with_array_yxyx() -> None:
     assert rr.Boxes2D(mins=[1, 2], sizes=[2, 2]) == rr.Boxes2D(array=[2, 1, 4, 3], array_format=rr.Box2DFormat.YXYX)
 
 
+def test_with_array_flipped_formats_keep_box_order() -> None:
+    expected = rr.Boxes2D(mins=[[1, 2], [10, 20]], sizes=[[2, 2], [30, 40]])
+    assert expected == rr.Boxes2D(array=[[2, 1, 4, 3], [20, 10, 60, 40]], array_format=rr.Box2DFormat.YXYX)
+    assert expected == rr.Boxes2D(array=[[2, 1, 2, 2], [20, 10, 40, 30]], array_format=rr.Box2DFormat.YXHW)
+
+
 def test_with_array_xcycwh() -> None:
     assert rr.Boxes2D(mins=[1, 1], sizes=[2, 4]) == rr.Boxes2D(array=[2, 3, 2, 4], array_format=rr.Box2DFormat.XCYCWH)
 
