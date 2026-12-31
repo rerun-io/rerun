@@ -83,6 +83,7 @@ re_log = { workspace = true, features = ["setup"] }
 re_tcp.workspace = true
 
 document-features.workspace = true
+flate2.workspace = true
 tiny_http.workspace = true
 thiserror.workspace = true
 url.workspace = true

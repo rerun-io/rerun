@@ -422,6 +422,35 @@ fn with_analytics_mode(index_html: &[u8], mode: re_analytics::AnalyticsMode) -> 
     html
 }
 
+/// Whether the request's `Accept-Encoding` header allows a gzip-encoded response.
+#[cfg(any(test, not(disable_web_viewer_server)))]
+fn accepts_gzip(request_headers: &[tiny_http::Header]) -> bool {
+    request_headers
+        .iter()
+        .filter(|header| header.field.equiv("Accept-Encoding"))
+        .flat_map(|header| header.value.as_str().split(','))
+        .any(|coding| {
+            let mut parts = coding.split(';');
+            let name = parts.next().unwrap_or_default();
+            // `gzip;q=0` means "anything but gzip".
+            let refused = parts.any(|param| {
+                param.split_once('=').is_some_and(|(key, q)| {
+                    key.trim().eq_ignore_ascii_case("q") && q.trim().parse() == Ok(0.0_f32)
+                })
+            });
+            name.trim().eq_ignore_ascii_case("gzip") && !refused
+        })
+}
+
+#[cfg(not(disable_web_viewer_server))]
+fn gzip(bytes: &[u8]) -> std::io::Result<Vec<u8>> {
+    use std::io::Write as _;
+
+    let mut encoder = flate2::write::GzEncoder::new(Vec::new(), flate2::Compression::default());
+    encoder.write_all(bytes)?;
+    encoder.finish()
+}
+
 /// HTTP host for the Rerun Web Viewer application
 /// This serves the HTTP+Wasm+JS files that make up the web-viewer.
 #[must_use = "Dropping this means stopping the server"]
@@ -437,11 +466,17 @@ struct WebViewerServerInner {
     num_wasm_served: AtomicU64,
 
     #[cfg(not(disable_web_viewer_server))]
-    data: WebViewerData,
+    data: Arc<WebViewerData>,
 
     /// `data`'s `index.html`, with this process's analytics mode added.
     #[cfg(not(disable_web_viewer_server))]
     index_html: Vec<u8>,
+
+    /// The gzip-compressed wasm, made by a background thread when the server starts.
+    ///
+    /// Until it is ready, the wasm is served uncompressed, so that no request waits for the compression.
+    #[cfg(not(disable_web_viewer_server))]
+    gzipped_wasm: Arc<std::sync::OnceLock<Vec<u8>>>,
 }
 
 impl WebViewerServer {
@@ -539,7 +574,9 @@ impl WebViewerServer {
                 re_analytics::AnalyticsMode::for_web_viewer_served_by_this_process(),
             ),
             #[cfg(not(disable_web_viewer_server))]
-            data,
+            data: Arc::new(data),
+            #[cfg(not(disable_web_viewer_server))]
+            gzipped_wasm: Default::default(),
         });
 
         let inner_copy = inner.clone();
@@ -550,6 +587,23 @@ impl WebViewerServer {
             .name("re_web_viewer_server".to_owned())
             .spawn(move || inner_copy.serve())
             .ok();
+
+        // Compressing the wasm takes a while, so it is done in the background.
+        // The thread does not hold on to the server, so dropping the server still frees the port right away.
+        #[cfg(not(disable_web_viewer_server))]
+        {
+            let data = inner.data.clone();
+            let gzipped_wasm = inner.gzipped_wasm.clone();
+            std::thread::Builder::new()
+                .name("re_web_viewer_server_gzip".to_owned())
+                .spawn(move || match gzip(data.viewer_wasm()) {
+                    Ok(gzipped) => {
+                        gzipped_wasm.set(gzipped).ok();
+                    }
+                    Err(err) => re_log::warn!("Failed to gzip the web viewer wasm: {err}"),
+                })
+                .ok();
+        }
 
         Ok(Self {
             inner,
@@ -679,19 +733,36 @@ impl WebViewerServerInner {
             }
         };
 
-        // TODO(#6061): Wasm should be compressed.
+        // Only the wasm is gzipped: it is by far the largest asset.
+        let is_wasm = path == "/re_viewer_bg.wasm";
+        let gzipped_wasm = if is_wasm && accepts_gzip(request.headers()) {
+            self.gzipped_wasm.get()
+        } else {
+            None
+        };
+        let body = gzipped_wasm.map_or(bytes, Vec::as_slice);
 
-        let mut response = tiny_http::Response::from_data(bytes).with_header(
+        let mut response = tiny_http::Response::from_data(body).with_header(
             tiny_http::Header::from_str(&format!("Content-Type: {mime}"))
                 // Both `mime` and the header are hardcoded, so shouldn't be able to fail depending on user input.
                 .expect("Invalid http header"),
         );
+        if is_wasm {
+            response.add_header(
+                tiny_http::Header::from_str("Vary: Accept-Encoding").expect("Invalid http header"),
+            );
+        }
+        if gzipped_wasm.is_some() {
+            response.add_header(
+                tiny_http::Header::from_str("Content-Encoding: gzip").expect("Invalid http header"),
+            );
+        }
 
-        // The wasm files are pretty large, so they'll be sent chunked (ideally we'd gzip them…).
+        // The wasm files are pretty large, so they'll be sent chunked, even when gzipped.
         // (tiny_http will do so automatically if the data is above a certain threshold.
         // It is configurable, but we don't know all the implications of that.)
         // Unfortunately `Transfer-Encoding: chunked` means that no size is transmitted.
-        // We work around this by adding a custom header with the size that web_viewer/index.html understands.
+        // We work around this by adding a custom header with the uncompressed size that web_viewer/index.html understands.
         if let Ok(header) =
             tiny_http::Header::from_str(&format!("rerun-final-length: {}", bytes.len()))
         {
@@ -834,5 +905,95 @@ mod tests {
             matches!(err, WebViewerDataError::OpenArchive { .. }),
             "unexpected error: {err}"
         );
+    }
+
+    #[test]
+    fn accept_encoding_allows_gzip() {
+        let accepts =
+            |value: &str| accepts_gzip(&[format!("Accept-Encoding: {value}").parse().unwrap()]);
+
+        assert!(!accepts_gzip(&[]), "no Accept-Encoding header");
+        for value in [
+            "gzip",
+            "GZip",
+            "gzip, deflate, br, zstd",
+            "br;q=1.0, gzip;q=0.8",
+            "deflate , gzip ; q=0.5",
+        ] {
+            assert!(accepts(value), "Accept-Encoding: {value}");
+        }
+        for value in [
+            "",
+            "identity",
+            "deflate, br",
+            "gzip;q=0",
+            "gzip; Q=0.000",
+            "gzip;foo=1;q=0",
+        ] {
+            assert!(!accepts(value), "Accept-Encoding: {value}");
+        }
+    }
+
+    /// The wasm is gzipped only for clients that accept gzip,
+    /// and `rerun-final-length` is its uncompressed size either way.
+    #[test]
+    #[cfg(not(disable_web_viewer_server))]
+    fn wasm_is_gzipped_if_accepted() {
+        use std::io::{Read as _, Write as _};
+
+        let wasm = "Not really wasm, but it compresses well. ".repeat(100);
+        let dir = tempfile::tempdir().unwrap();
+        for name in ASSET_FILE_NAMES {
+            std::fs::write(dir.path().join(name), &wasm).unwrap();
+        }
+        let server = WebViewerServer::with_data(
+            "127.0.0.1",
+            WebViewerServerPort::AUTO,
+            IfPortInUse::Fail,
+            WebViewerData::from_dir(dir.path()).unwrap(),
+        )
+        .unwrap();
+        // Wait for the background compression, so that the responses do not depend on timing.
+        server.inner.gzipped_wasm.wait();
+
+        // Returns the lowercase response head, and the body.
+        // An HTTP/1.0 response is never chunked, so the body is everything after the head.
+        let get = |path: &str, accept_encoding: &str| {
+            let addr = server.inner.server.server_addr().to_ip().unwrap();
+            let mut stream = std::net::TcpStream::connect(addr).unwrap();
+            write!(
+                stream,
+                "GET {path} HTTP/1.0\r\nAccept-Encoding: {accept_encoding}\r\n\r\n"
+            )
+            .unwrap();
+            let mut response = Vec::new();
+            stream.read_to_end(&mut response).unwrap();
+            let head_len = response.windows(4).position(|w| w == b"\r\n\r\n").unwrap();
+            let head = String::from_utf8_lossy(&response[..head_len]).to_ascii_lowercase();
+            (head, response[head_len + 4..].to_vec())
+        };
+        let final_length = format!("rerun-final-length: {}", wasm.len());
+
+        let (head, body) = get("/re_viewer_bg.wasm", "gzip, deflate, br");
+        assert!(head.contains("content-encoding: gzip"), "{head}");
+        assert!(head.contains("vary: accept-encoding"), "{head}");
+        assert!(head.contains(&final_length), "{head}");
+        assert!(body.len() < wasm.len() / 10, "{} bytes", body.len());
+        let mut gunzipped = String::new();
+        flate2::read::GzDecoder::new(body.as_slice())
+            .read_to_string(&mut gunzipped)
+            .unwrap();
+        assert_eq!(gunzipped, wasm);
+
+        let (head, body) = get("/re_viewer_bg.wasm", "identity");
+        assert!(!head.contains("content-encoding"), "{head}");
+        assert!(head.contains("vary: accept-encoding"), "{head}");
+        assert!(head.contains(&final_length), "{head}");
+        assert_eq!(body, wasm.as_bytes());
+
+        // Only the wasm is gzipped.
+        let (head, body) = get("/re_viewer.js", "gzip");
+        assert!(!head.contains("content-encoding"), "{head}");
+        assert_eq!(body, wasm.as_bytes());
     }
 }
