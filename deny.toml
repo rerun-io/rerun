@@ -91,6 +91,7 @@ deny = [
   { name = "derive_more", wrappers = [
     "agent-client-protocol-schema",
   ], reason = "Is very slow to compile; see https://github.com/rerun-io/rerun/issues/1316. Only allowed via the ACP schema crate, which we do not control." },
+  { name = "egui_markdown_style", version = ">0.1.0", reason = "Pulled in by `egui_markdown`, which we pin exactly. Single maintainer, no review: read the upstream diff before allowing a newer version." },
   { name = "egui_glow", reason = "We use wgpu" },
   { name = "openssl-sys", reason = "We prefer rustls" },
   { name = "openssl", reason = "We prefer rustls" },
