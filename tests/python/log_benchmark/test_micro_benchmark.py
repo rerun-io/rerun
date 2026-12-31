@@ -8,6 +8,7 @@ from __future__ import annotations
 from typing import Any
 
 import numpy as np
+import pyarrow as pa
 import pytest
 
 import rerun as rr
@@ -28,6 +29,24 @@ ARCHETYPE_CASES = [
         lambda: rr.Boxes3D(half_sizes=[[1, 2, 3]], colors=[0xFF0000FF]),
         id="Boxes3D",
     ),
+]
+
+# Every case needs its own component name, because the type of a component is remembered for the whole process.
+DYNAMIC_CASES = [
+    pytest.param("float", 0.5, id="float"),
+    pytest.param("str", "abc", id="str"),
+    pytest.param("list_3", [0.1, 0.2, 0.3], id="list_3"),
+    pytest.param("list_1000", [0.1] * 1000, id="list_1000"),
+    pytest.param("nested_list", [[0.1, 0.2], [0.3]], id="nested_list"),
+    pytest.param("structs", [{"a": 0.5, "b": 1}], id="structs"),
+    pytest.param("numpy_1000", np.ones(1000), id="numpy_1000"),
+    pytest.param("arrow", pa.array([0.5]), id="arrow"),
+]
+
+DYNAMIC_COLUMN_CASES = [
+    pytest.param("column_list_1000", [0.1] * 1000, id="list_1000"),
+    pytest.param("column_nested_list_1000", [[0.1, 0.2]] * 1000, id="nested_list_1000"),
+    pytest.param("column_numpy_1000", np.ones(1000), id="numpy_1000"),
 ]
 
 
@@ -75,3 +94,25 @@ def test_bench_micro_log(benchmark: Any, make_archetype: Any) -> None:
 def test_bench_micro_set_time(benchmark: Any) -> None:
     _init()
     benchmark(rr.set_time, "frame", sequence=42)
+
+
+# `AnyValues` and `DynamicArchetype` convert their data when constructed, so these include the construction.
+
+
+@pytest.mark.parametrize("name, value", DYNAMIC_CASES)
+def test_bench_micro_log_any_values(benchmark: Any, name: str, value: Any) -> None:
+    _init()
+    benchmark(lambda: rr.log("test_entity", rr.AnyValues(**{name: value})))
+
+
+@pytest.mark.parametrize("name, value", DYNAMIC_CASES)
+def test_bench_micro_log_dynamic_archetype(benchmark: Any, name: str, value: Any) -> None:
+    _init()
+    benchmark(lambda: rr.log("test_entity", rr.DynamicArchetype("Benchmark", components={name: value})))
+
+
+@pytest.mark.parametrize("name, value", DYNAMIC_COLUMN_CASES)
+def test_bench_micro_send_columns_any_values(benchmark: Any, name: str, value: Any) -> None:
+    _init()
+    indexes = [rr.TimeColumn("frame", sequence=range(len(value)))]
+    benchmark(lambda: rr.send_columns("test_entity", indexes=indexes, columns=rr.AnyValues.columns(**{name: value})))
