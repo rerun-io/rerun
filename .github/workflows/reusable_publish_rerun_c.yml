@@ -57,9 +57,18 @@ jobs:
       RELEASE_COMMIT: ${{ inputs.release-commit }}
     secrets: inherit
 
+  windows-arm64:
+    name: "Windows-Arm64"
+    uses: ./.github/workflows/reusable_build_and_upload_rerun_c.yml
+    with:
+      CONCURRENCY: publish-rerun-c-windows-arm64-${{ github.ref_name }}
+      PLATFORM: windows-arm64
+      RELEASE_COMMIT: ${{ inputs.release-commit }}
+    secrets: inherit
+
   bundle-and-upload-rerun_cpp:
     name: "Bundle and upload rerun_cpp_sdk.zip"
-    needs: [linux-arm64, linux-x64, macos-arm64, windows-x64]
+    needs: [linux-arm64, linux-x64, macos-arm64, windows-x64, windows-arm64]
     uses: ./.github/workflows/reusable_bundle_and_upload_rerun_cpp.yml
     with:
       CONCURRENCY: bundle-rerun-c-${{ github.ref_name }}

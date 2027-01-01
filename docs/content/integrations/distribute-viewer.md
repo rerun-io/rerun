@@ -36,6 +36,7 @@ Download it for their platform from the [GitHub release assets](https://github.c
 | Linux arm64           | `rerun-cli-<VERSION>-aarch64-unknown-linux-gnu`                                                           |
 | macOS (Apple silicon) | `Rerun-<VERSION>-aarch64-apple-darwin.app.tar.gz`, or the bare `rerun-cli-<VERSION>-aarch64-apple-darwin` |
 | Windows x86_64        | `rerun-cli-<VERSION>-x86_64-pc-windows-msvc.exe`                                                          |
+| Windows arm64         | `rerun-cli-<VERSION>-aarch64-pc-windows-msvc.exe`                                                         |
 
 They can then open a recording from the command line:
 

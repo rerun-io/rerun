@@ -30,6 +30,7 @@ on:
         options:
           - linux-arm64
           - linux-x64
+          - windows-arm64
           - windows-x64
           - macos-arm64
         description: "Platform to build for"
@@ -86,6 +87,12 @@ jobs:
               container="'ghcr.io/rerun-io/ci_docker:0.19.0'"
               bin_name="rerun"
               ;;
+            windows-arm64)
+              runner="windows-11-arm"
+              target="aarch64-pc-windows-msvc"
+              container="null"
+              bin_name="rerun.exe"
+              ;;
             windows-x64)
               runner="windows-latest-16-cores"
               target="x86_64-pc-windows-msvc"
@@ -107,7 +114,8 @@ jobs:
 
   build-rerun-cli:
     name: Build rerun-cli (${{ needs.set-config.outputs.RUNNER }})
-    timeout-minutes: ${{ inputs.PLATFORM == 'windows-x64' && 90 || 60 }}
+    # The Windows ARM64 runner is a standard 4-core one.
+    timeout-minutes: ${{ (inputs.PLATFORM == 'windows-arm64' && 240) || (inputs.PLATFORM == 'windows-x64' && 90) || 60 }}
 
     needs: [set-config]
 

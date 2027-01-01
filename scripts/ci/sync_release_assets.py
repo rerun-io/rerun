@@ -135,6 +135,10 @@ def fetch_binary_assets(
                 f"commit/{commit_short}/rerun_c/windows-x64/rerun_c.lib",
             ),
             (
+                f"rerun_c-{tag}-aarch64-pc-windows-msvc.lib",
+                f"commit/{commit_short}/rerun_c/windows-arm64/rerun_c.lib",
+            ),
+            (
                 f"librerun_c-{tag}-x86_64-unknown-linux-gnu.a",
                 f"commit/{commit_short}/rerun_c/linux-x64/librerun_c.a",
             ),
@@ -184,6 +188,10 @@ def fetch_binary_assets(
             (
                 f"rerun-cli-{tag}-x86_64-pc-windows-msvc.exe",
                 f"commit/{commit_short}/rerun-cli/windows-x64/rerun.exe",
+            ),
+            (
+                f"rerun-cli-{tag}-aarch64-pc-windows-msvc.exe",
+                f"commit/{commit_short}/rerun-cli/windows-arm64/rerun.exe",
             ),
             (
                 f"rerun-cli-{tag}-x86_64-unknown-linux-gnu",

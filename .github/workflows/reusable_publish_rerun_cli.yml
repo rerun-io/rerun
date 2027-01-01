@@ -56,3 +56,12 @@ jobs:
       PLATFORM: windows-x64
       RELEASE_COMMIT: ${{ inputs.release-commit }}
     secrets: inherit
+
+  windows-arm64:
+    name: "Windows-Arm64"
+    uses: ./.github/workflows/reusable_build_and_upload_rerun_cli.yml
+    with:
+      CONCURRENCY: publish-rerun-cli-windows-arm64-${{ github.ref_name }}
+      PLATFORM: windows-arm64
+      RELEASE_COMMIT: ${{ inputs.release-commit }}
+    secrets: inherit
