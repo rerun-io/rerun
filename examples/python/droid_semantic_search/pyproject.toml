@@ -8,8 +8,8 @@ dependencies = [
   "rerun-sdk[catalog,dataloader]",
   "lancedb", # default local vector store + ANN index (--backend lance)
   "qdrant-client", # alternative local vector store (--backend qdrant)
-  "transformers>=5.25.0", # SigLIP-2 model + processor
-  "pyarrow<27", # building the vector-index table
+  "transformers>=5.27.1", # SigLIP-2 model + processor
+  "pyarrow<28", # building the vector-index table
   "huggingface-hub", # prepare_dataset.py: download DROID sample episodes from the Hugging Face Hub
   "tqdm", # progress bars for download/register/ingest
 ]
