@@ -367,20 +367,17 @@ fn compute_coverage(in: VertexOut) -> f32 {
     return coverage;
 }
 
-@fragment
-fn fs_main(in: VertexOut) -> @location(0) vec4f {
+fn resolved_coverage(in: VertexOut) -> f32 {
     var coverage = compute_coverage(in);
 
     if frame.deterministic_rendering == 1 {
         coverage = step(0.5, coverage);
     }
 
-    // As per benchmarking performed on point_cloud.wgsl, this is likely a pessimization on tile based GPUs.
-    // (this has not been independently confirmed for the line rendering, but it's almost certainly the same here)
-    // if coverage < 0.001 {
-    //     discard;
-    // }
+    return coverage;
+}
 
+fn shade_line(in: VertexOut, coverage: f32) -> vec4f {
     // TODO(andreas): lighting setup
     var shading = 1.0;
     if has_any_flag(in.fragment_flags, STRIP_FLAG_COLOR_GRADIENT) {
@@ -394,6 +391,22 @@ fn fs_main(in: VertexOut) -> @location(0) vec4f {
         // Default alpha-to-coverage output: alpha encodes per-fragment coverage.
         return vec4f(in.color.rgb * shading, coverage);
     }
+}
+
+// Keep `fs_main` free of `discard` when MSAA alpha-to-coverage or alpha blending is active
+// to avoid tile-GPU overdraw pessimization (see `point_cloud.wgsl`).
+@fragment
+fn fs_main(in: VertexOut) -> @location(0) vec4f {
+    return shade_line(in, resolved_coverage(in));
+}
+
+@fragment
+fn fs_main_discard(in: VertexOut) -> @location(0) vec4f {
+    let coverage = resolved_coverage(in);
+    if coverage < 0.001 {
+        discard;
+    }
+    return shade_line(in, coverage);
 }
 
 @fragment

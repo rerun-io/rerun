@@ -15,6 +15,11 @@ static TEST_ADAPTER: LazyLock<wgpu::Adapter> = LazyLock::new(|| {
 impl RenderContext {
     /// Creates a new [`RenderContext`] for testing.
     pub fn new_test() -> Self {
+        Self::new_test_with_config(RenderConfig::testing())
+    }
+
+    /// Creates a new [`RenderContext`] for testing with a specific [`RenderConfig`].
+    pub(crate) fn new_test_with_config(config: RenderConfig) -> Self {
         let adapter = &*TEST_ADAPTER;
 
         let device_caps = device_caps::DeviceCaps::from_adapter(adapter)
@@ -28,7 +33,7 @@ impl RenderContext {
             device,
             queue,
             wgpu::TextureFormat::Rgba8Unorm,
-            |_| RenderConfig::testing(),
+            move |_| config,
         )
         .expect("Failed to create RenderContext")
     }

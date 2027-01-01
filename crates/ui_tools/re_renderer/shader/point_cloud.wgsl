@@ -162,9 +162,8 @@ fn coverage(world_position: vec3f, radius: f32, point_center: vec3f, quad_offset
     }
 }
 
-@fragment
-fn fs_main(in: VertexOut) -> @location(0) vec4f {
-    var coverage = coverage(
+fn resolved_coverage(in: VertexOut) -> f32 {
+    var cov = coverage(
         in.world_position,
         in.radius,
         in.point_center,
@@ -172,18 +171,13 @@ fn fs_main(in: VertexOut) -> @location(0) vec4f {
     );
 
     if frame.deterministic_rendering == 1 {
-        coverage = step(0.5, coverage);
+        cov = step(0.5, cov);
     }
 
-    // As per benchmarking on Apple Silicon M5, putting a discard can be
-    // a significant pessimization in high-overdraw situations and at best only a very mild optimization.
-    // Desktop graphics cards like the tested RTX4070 do not exhibit this behavior and aren't affected by it at all.
-    // This is likely due to Apple Silicon being a tile based GPU, it's still a bit surprising though int he presence of alpha-to-coverage.
-    // (Disabling alpha-to-coverage also shows performance benefits _independently_ of the discard instructionß)
-    // if coverage < 0.001 {
-    //     discard;
-    // }
+    return cov;
+}
 
+fn shade_point(in: VertexOut, coverage: f32) -> vec4f {
     // TODO(andreas): Do we want manipulate the depth buffer depth to actually render spheres?
     // TODO(andreas): Proper shading
     // TODO(andreas): This doesn't even use the sphere's world position for shading, the world position used here is flat!
@@ -198,6 +192,25 @@ fn fs_main(in: VertexOut) -> @location(0) vec4f {
         // Default alpha-to-coverage output: alpha encodes per-fragment coverage.
         return vec4f(in.color.rgb * shading, coverage);
     }
+}
+
+// On tile-based GPUs (benchmarked on Apple Silicon M5), putting a `discard` in the fragment
+// entrypoint can be a significant pessimization in high-overdraw situations even when
+// alpha-to-coverage is active (desktop GPUs like RTX 4070 are unaffected).
+// Keep `fs_main` free of `discard` when MSAA alpha-to-coverage or alpha blending handles
+// zero-coverage fragments, and use `fs_main_discard` only for the non-MSAA opaque pipeline.
+@fragment
+fn fs_main(in: VertexOut) -> @location(0) vec4f {
+    return shade_point(in, resolved_coverage(in));
+}
+
+@fragment
+fn fs_main_discard(in: VertexOut) -> @location(0) vec4f {
+    let cov = resolved_coverage(in);
+    if cov < 0.001 {
+        discard;
+    }
+    return shade_point(in, cov);
 }
 
 @fragment

@@ -25,7 +25,7 @@ use crate::wgpu_resources::{
     GpuRenderPipelineHandle, GpuRenderPipelinePoolAccessor, PipelineLayoutDesc, RenderPipelineDesc,
 };
 use crate::{
-    Colormap, DrawableCollector, OutlineMaskPreference, PickingLayerObjectId,
+    Colormap, DrawableCollector, MsaaMode, OutlineMaskPreference, PickingLayerObjectId,
     PickingLayerProcessor, include_shader_module,
 };
 
@@ -449,12 +449,16 @@ impl Renderer for DepthCloudRenderer {
             &include_shader_module!("../../shader/depth_cloud.wgsl"),
         );
 
+        let opaque_fragment_entrypoint = match ctx.render_config().msaa_mode {
+            MsaaMode::Off => "fs_main_discard",
+            MsaaMode::Msaa4x => "fs_main",
+        };
         let render_pipeline_desc_color = RenderPipelineDesc {
             label: "DepthCloudRenderer::render_pipeline_desc_color".into(),
             pipeline_layout,
             vertex_entrypoint: "vs_main".into(),
             vertex_handle: shader_module,
-            fragment_entrypoint: "fs_main".into(),
+            fragment_entrypoint: opaque_fragment_entrypoint.into(),
             fragment_handle: shader_module,
             vertex_buffers: smallvec![],
             render_targets: smallvec![Some(ViewBuilder::MAIN_TARGET_ALPHA_TO_COVERAGE_COLOR_STATE)],
