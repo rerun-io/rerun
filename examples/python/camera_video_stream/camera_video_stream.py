@@ -79,8 +79,8 @@ def setup_output_stream(width: int, height: int, codec: str = "h264") -> av.vide
 
     # Type narrowing
     assert isinstance(output_stream, av.video.stream.VideoStream)
-    output_stream.width = width
-    output_stream.height = height
+    output_stream.codec_context.width = width
+    output_stream.codec_context.height = height
 
     # Configure for low latency.
     if codec == "h264":
@@ -94,7 +94,7 @@ def setup_output_stream(width: int, height: int, codec: str = "h264") -> av.vide
             "usage": "realtime",  # Optimize for realtime encoding
         }
 
-    output_stream.max_b_frames = 0  # Avoid b-frames for lower latency.
+    output_stream.codec_context.max_b_frames = 0  # Avoid b-frames for lower latency.
 
     return output_stream
 
@@ -160,9 +160,8 @@ def main() -> None:
     av.logging.set_level(av.logging.VERBOSE)
 
     input_container = setup_camera_input(args.video_device)
-    output_stream = setup_output_stream(
-        input_container.streams.video[0].width, input_container.streams.video[0].height, args.codec
-    )
+    input_context = input_container.streams.video[0].codec_context
+    output_stream = setup_output_stream(input_context.width, input_context.height, args.codec)
 
     try:
         stream_video_to_rerun(input_container, output_stream, args.codec)

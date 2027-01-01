@@ -36,10 +36,10 @@ def write_episode(path: Path, recording_id: str) -> None:
     container = av.open("/dev/null", "w", format="h264")
     stream = container.add_stream("libx264", rate=10)
     assert isinstance(stream, av.video.stream.VideoStream)
-    stream.width = 64
-    stream.height = 48
-    stream.max_b_frames = 0
-    stream.gop_size = KEYFRAME_INTERVAL
+    stream.codec_context.width = 64
+    stream.codec_context.height = 48
+    stream.codec_context.max_b_frames = 0
+    stream.codec_context.gop_size = KEYFRAME_INTERVAL
     # Signal BT.709 limited range so decoded frames carry color metadata.
     stream.codec_context.colorspace = 1
     stream.codec_context.color_primaries = 1

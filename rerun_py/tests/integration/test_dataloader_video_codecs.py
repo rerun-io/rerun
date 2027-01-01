@@ -115,12 +115,12 @@ def _generate_stream(
     try:
         stream = output.add_stream(config.encoder, rate=30)
         assert isinstance(stream, av.VideoStream)
-        stream.width = WIDTH
-        stream.height = HEIGHT
-        stream.pix_fmt = "yuv420p"
-        stream.gop_size = gop_size
+        stream.codec_context.width = WIDTH
+        stream.codec_context.height = HEIGHT
+        stream.codec_context.pix_fmt = "yuv420p"
+        stream.codec_context.gop_size = gop_size
         if config.force_no_b_frames:
-            stream.max_b_frames = 0  # Keep DTS == PTS, required for VideoStream.
+            stream.codec_context.max_b_frames = 0  # Keep DTS == PTS, required for VideoStream.
 
         # Pin both max and min keyframe interval to `gop_size` so keyframes land on a fixed cadence
         # (no early scene-cut keyframes shortening a GOP).

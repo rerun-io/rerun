@@ -45,12 +45,12 @@ container = av.open(
 stream = container.add_stream(encoders[codec], rate=fps)
 # Type narrowing
 assert isinstance(stream, av.video.stream.VideoStream)
-stream.width = width
-stream.height = height
+stream.codec_context.width = width
+stream.codec_context.height = height
 # TODO(#10090): Rerun Video Streams don't support b-frames yet.
 # Note that b-frames are generally not recommended for low-latency streaming
 # and may make logging more complex.
-stream.max_b_frames = 0
+stream.codec_context.max_b_frames = 0
 
 # Log codec only once as static data (it naturally never changes).
 # This isn't strictly necessary, but good practice.
