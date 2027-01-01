@@ -345,7 +345,7 @@ impl ModelApiProvider {
             ],
             Self::OpenAi => &[
                 rig_core::providers::openai::GPT_5_2,
-                rig_core::providers::openai::GPT_5_MINI,
+                rig_core::providers::openai::GPT_5_6_TERRA,
             ],
         }
     }
@@ -1984,7 +1984,17 @@ mod tests {
         );
         assert_eq!(
             ModelApiProvider::OpenAi.default_model(),
-            rig_core::providers::openai::GPT_5_MINI
+            rig_core::providers::openai::GPT_5_6_TERRA
+        );
+        assert!(
+            !ModelApiProvider::OpenAi
+                .models()
+                .contains(&rig_core::providers::openai::GPT_5_MINI)
+        );
+        assert!(
+            !ModelApiProvider::OpenAi
+                .efforts(ModelApiProvider::OpenAi.default_model())
+                .is_empty()
         );
     }
 
