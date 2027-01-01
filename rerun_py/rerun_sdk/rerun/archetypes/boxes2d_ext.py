@@ -122,16 +122,16 @@ class Boxes2DExt:
                     half_sizes = array[:, 2:4] / 2
                     centers = array[:, 0:2] + half_sizes
                 elif array_format == Box2DFormat.YXHW:
-                    half_sizes = np.flip(array[:, 2:4]) / 2
-                    centers = np.flip(array[:, 0:2]) + half_sizes
+                    half_sizes = np.flip(array[:, 2:4], axis=1) / 2
+                    centers = np.flip(array[:, 0:2], axis=1) + half_sizes
                 elif array_format == Box2DFormat.XYXY:
                     min = array[:, 0:2]
                     max = array[:, 2:4]
                     centers = (min + max) / 2
                     half_sizes = max - centers
                 elif array_format == Box2DFormat.YXYX:
-                    min = np.flip(array[:, 0:2])
-                    max = np.flip(array[:, 2:4])
+                    min = np.flip(array[:, 0:2], axis=1)
+                    max = np.flip(array[:, 2:4], axis=1)
                     centers = (min + max) / 2
                     half_sizes = max - centers
                 elif array_format == Box2DFormat.XCYCWH:
