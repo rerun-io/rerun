@@ -56,7 +56,7 @@ impl DataUi for LatestAllInstanceResult<'_> {
 
                 let static_message_count = engine
                     .store()
-                    .num_physical_static_events_for_component(&entity_path, component);
+                    .num_logged_static_events_for_component(&entity_path, component);
 
                 if static_message_count > 1 {
                     // Named transforms are the exception to static overwrite semantics: the store

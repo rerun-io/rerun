@@ -645,6 +645,7 @@ impl ChunkStore {
             temporal_chunk_ids_per_entity,
             temporal_physical_chunks_stats: _, // handled by shallow impl
             static_chunk_ids_per_entity: _,    // we don't GC static data
+            num_superseded_static_events_per_entity: _, // we don't GC static data
             static_chunks_stats: _,            // we don't GC static data
             queried_chunk_id_tracker: _,
             generation: _,
@@ -720,6 +721,7 @@ impl ChunkStore {
             temporal_chunk_ids_per_entity: _,               // virtual
             temporal_physical_chunks_stats,
             static_chunk_ids_per_entity: _, // we don't GC static data
+            num_superseded_static_events_per_entity: _, // we don't GC static data
             static_chunks_stats: _,         // we don't GC static data
             queried_chunk_id_tracker: _,
             generation: _,

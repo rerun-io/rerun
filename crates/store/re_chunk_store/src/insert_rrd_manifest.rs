@@ -54,6 +54,7 @@ impl ChunkStore {
             temporal_chunk_ids_per_entity,
             temporal_physical_chunks_stats: _, // stats are for physical data only
             static_chunk_ids_per_entity,
+            num_superseded_static_events_per_entity: _,
             static_chunks_stats: _, // stats are for physical data only
             queried_chunk_id_tracker: _,
             generation: _,

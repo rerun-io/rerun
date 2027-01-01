@@ -671,6 +671,12 @@ pub struct ChunkStore {
     /// Existing temporal will not be removed. Events won't be fired.
     pub(crate) static_chunk_ids_per_entity: ChunkIdPerComponentPerEntity,
 
+    /// How many static events are not in the most recent static chunk of their component anymore.
+    ///
+    /// Except for transforms, that data is dropped from the store (see `preserves_static_transforms`).
+    pub(crate) num_superseded_static_events_per_entity:
+        IntMap<EntityPath, IntMap<ComponentIdentifier, u64>>,
+
     /// Accumulated size statitistics for all *physical* static [`Chunk`]s currently present in the store.
     ///
     /// This is too costly to be computed from scratch every frame, and is therefore materialized here.
@@ -721,6 +727,9 @@ impl Clone for ChunkStore {
             temporal_chunk_ids_per_entity: self.temporal_chunk_ids_per_entity.clone(),
             temporal_physical_chunks_stats: self.temporal_physical_chunks_stats,
             static_chunk_ids_per_entity: self.static_chunk_ids_per_entity.clone(),
+            num_superseded_static_events_per_entity: self
+                .num_superseded_static_events_per_entity
+                .clone(),
             static_chunks_stats: self.static_chunks_stats,
             queried_chunk_id_tracker: Default::default(),
             generation: Default::default(),
@@ -745,6 +754,7 @@ impl std::fmt::Display for ChunkStore {
             temporal_chunk_ids_per_entity: _,
             temporal_physical_chunks_stats,
             static_chunk_ids_per_entity: _,
+            num_superseded_static_events_per_entity: _,
             static_chunks_stats,
             queried_chunk_id_tracker: _,
             generation: _,
@@ -826,6 +836,7 @@ impl ChunkStore {
             temporal_chunk_ids_per_entity: Default::default(),
             temporal_physical_chunks_stats: Default::default(),
             static_chunk_ids_per_entity: Default::default(),
+            num_superseded_static_events_per_entity: Default::default(),
             static_chunks_stats: Default::default(),
             queried_chunk_id_tracker: Default::default(),
             generation: Default::default(),

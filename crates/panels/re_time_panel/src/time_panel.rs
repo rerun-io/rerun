@@ -1066,7 +1066,7 @@ impl TimePanel {
 
                 response.on_hover_ui(|ui| {
                     let num_static_messages =
-                        store.num_physical_static_events_for_component(entity_path, component);
+                        store.num_logged_static_events_for_component(entity_path, component);
                     let num_temporal_messages = store
                         .num_physical_temporal_events_for_component_on_timeline(
                             &store_ctx.timeline_name(),
