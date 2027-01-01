@@ -3,11 +3,12 @@ use std::str::FromStr as _;
 use pyo3::exceptions::PyTypeError;
 use pyo3::{Py, PyErr, PyResult, Python, pyclass, pymethods};
 use re_log_types::EntryId;
-use re_protos::cloud::v1alpha1::EntryKind;
 use re_protos::cloud::v1alpha1::ext;
 use re_protos::cloud::v1alpha1::ext::EntryDetails;
+use re_protos::cloud::v1alpha1::{EntryFilter, EntryKind};
 
 use crate::catalog::PyCatalogClientInternal;
+use crate::catalog::errors::NotFoundError;
 
 /// A unique identifier for an entry in the catalog.
 #[pyclass(
@@ -186,6 +187,34 @@ pub fn set_entry_name(
     let updated_entry_details = connection.update_entry(py, entry_id, entry_details_update)?;
     *entry_details = updated_entry_details;
 
+    Ok(())
+}
+
+/// Fetch the latest [`EntryDetails`] for `entry_details.id` and replace the cached snapshot.
+pub fn refresh_entry_details(
+    py: Python<'_>,
+    entry_details: &mut EntryDetails,
+    client: &Py<PyCatalogClientInternal>,
+) -> PyResult<()> {
+    let entry_id = entry_details.id;
+    let kind = entry_details.kind;
+    let connection = client.borrow(py).connection().clone();
+
+    // Asset datasets are omitted from kind-less `FindEntries` results, so the kind must be explicit.
+    let entries = connection.find_entries(
+        py,
+        EntryFilter::new()
+            .with_id(entry_id)
+            .with_entry_kinds([kind]),
+    )?;
+
+    let Some(fresh) = entries.into_iter().find(|details| details.id == entry_id) else {
+        return Err(NotFoundError::new_err(format!(
+            "No entry found with id {entry_id}"
+        )));
+    };
+
+    *entry_details = fresh;
     Ok(())
 }
 

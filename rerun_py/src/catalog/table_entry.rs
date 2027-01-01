@@ -13,7 +13,7 @@ use re_protos::cloud::v1alpha1::ext::{
 };
 use re_protos::common::v1alpha1::ext::SegmentId;
 
-use crate::catalog::entry::set_entry_name;
+use crate::catalog::entry::{refresh_entry_details, set_entry_name};
 use crate::catalog::table_provider_adapter::ffi_logical_codec_from_pycapsule;
 use crate::catalog::{
     BlueprintFields, PyCatalogClientInternal, PyDatasetEntryInternal, PyEntryDetails,
@@ -48,6 +48,13 @@ impl PyTableEntryInternal {
 
     fn entry_details(&self, py: Python<'_>) -> PyResult<Py<PyEntryDetails>> {
         Py::new(py, PyEntryDetails(self.entry_details.clone()))
+    }
+
+    /// Fetch the latest entry details from the catalog and replace the cached snapshot.
+    fn _refresh_entry_details(&mut self, py: Python<'_>) -> PyResult<()> {
+        let _span =
+            read_trace_context_from_python(py, "TableEntry._refresh_entry_details").entered();
+        refresh_entry_details(py, &mut self.entry_details, &self.client)
     }
 
     /// Delete this entry from the catalog.
