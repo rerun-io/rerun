@@ -298,7 +298,101 @@ impl<'a> McapChunkDecoder<'a> {
                 Err(err) => vec![Err(Error::Other(err))],
             })
     }
+
+    /// Finalize accumulated parsers, sort/warn on out-of-order rows, and pass chunks to `emit`.
+    fn flush(&mut self, mut emit: impl FnMut(Chunk)) {
+        let finished = Self {
+            parsers: std::mem::take(&mut self.parsers),
+            decoder: self.decoder,
+            allowed: self.allowed,
+            capacity_hints: IntMap::default(),
+            time_type: self.time_type,
+        };
+        for mut chunk in finished.finish() {
+            if let Ok(chunk) = &mut chunk {
+                chunk.sort_by_row_ids_if_needed();
+
+                // If we hit this warning, we may be producing unnecessarily slow .rrd files.
+                // See RR-4658 for details.
+                chunk.warn_if_out_of_order();
+            }
+
+            match chunk {
+                Ok(c) => emit(c),
+                Err(err) => re_log::error!("Failed to decode chunk: {err}"),
+            }
+        }
+    }
+
+    /// Decode every message in `[start, end)` `time_range`, flushing whenever `batch_limits`
+    /// (`(max_messages, max_bytes)`) would be exceeded and once at the end.
+    fn decode_stream<'m>(
+        mut self,
+        messages: impl Iterator<Item = ::mcap::McapResult<::mcap::Message<'m>>>,
+        time_range: Option<Span<u64>>,
+        batch_limits: Option<(usize, usize)>,
+        mut emit: impl FnMut(Chunk),
+    ) {
+        let (mut batch_messages, mut batch_bytes) = (0usize, 0usize);
+
+        for msg in messages {
+            match msg {
+                Ok(message) => {
+                    if let Some(time_range) = time_range
+                        && !time_range.contains(message.log_time)
+                    {
+                        continue;
+                    }
+                    if let Some((max_messages, max_bytes)) = batch_limits {
+                        if !self.allowed.contains(&ChannelId(message.channel.id)) {
+                            continue;
+                        }
+                        let msg_len = message.data.len();
+                        if msg_len > i32::MAX as usize {
+                            re_log::error_once!(
+                                "Skipping oversized MCAP message ({msg_len} bytes) on channel {}",
+                                message.channel.topic
+                            );
+                            continue;
+                        }
+                        if batch_messages > 0
+                            && (batch_messages >= max_messages
+                                || batch_bytes.saturating_add(msg_len) > max_bytes)
+                        {
+                            self.flush(&mut emit);
+                            batch_messages = 0;
+                            batch_bytes = 0;
+                        }
+                        if let Err(err) = self.decode_next(&message) {
+                            re_log::error_once!(
+                                "Failed to decode message on channel {}: {err}",
+                                message.channel.topic
+                            );
+                        }
+                        // Count failed decodes too: decoders such as ROS 2 reflection retain
+                        // partial Arrow builder state until `flush()` / `finalize()`.
+                        batch_messages += 1;
+                        batch_bytes = batch_bytes.saturating_add(msg_len);
+                    } else if let Err(err) = self.decode_next(&message) {
+                        re_log::error_once!(
+                            "Failed to decode message on channel {}: {err}",
+                            message.channel.topic
+                        );
+                    }
+                }
+                Err(err) => {
+                    re_log::error_once!("Failed to read message from MCAP file: {err}");
+                }
+            }
+        }
+
+        self.flush(emit);
+    }
 }
+
+/// Batch limits for unchunked MCAP streams so we neither buffer an entire recording in memory
+/// nor overflow Arrow's 32-bit list offsets (`i32::MAX`).
+const UNCHUNKED_BATCH_LIMITS: (usize, usize) = (4096, 64 * 1024 * 1024);
 
 /// Used to select certain decoders.
 #[derive(Clone, Debug)]
@@ -411,48 +505,26 @@ impl MessageDecoderRunner {
                 })
                 .unwrap_or_default();
 
-            let mut decoder = McapChunkDecoder::new(inner, allowed, capacity_hints, time_type);
-
-            for msg in summary.stream_chunk(mcap_bytes, chunk)? {
-                match msg {
-                    Ok(message) => {
-                        // Skip messages outside the `[start, end)` `log_time` range.
-                        if let Some(time_range) = time_range
-                            && !time_range.contains(message.log_time)
-                        {
-                            continue;
-                        }
-                        if let Err(err) = decoder.decode_next(&message) {
-                            re_log::error_once!(
-                                "Failed to decode message on channel {}: {err}",
-                                message.channel.topic
-                            );
-                        }
-                    }
-                    Err(err) => {
-                        re_log::error_once!("Failed to read message from MCAP file: {err}");
-                    }
-                }
-            }
-
+            let decoder = McapChunkDecoder::new(inner, allowed, capacity_hints, time_type);
+            let messages = summary.stream_chunk(mcap_bytes, chunk)?;
             let mut batch = Vec::new();
-            for mut chunk in decoder.finish() {
-                if let Ok(chunk) = &mut chunk {
-                    chunk.sort_by_row_ids_if_needed();
-
-                    // If we hit this warning, we may be producing unnecessarily slow .rrd files.
-                    // See RR-4658 for details.
-                    chunk.warn_if_out_of_order();
-                }
-
-                match chunk {
-                    Ok(c) => batch.push(c),
-                    Err(err) => re_log::error!("Failed to decode chunk: {err}"),
-                }
-            }
-
+            decoder.decode_stream(messages, time_range, None, |c| batch.push(c));
             Ok(batch)
         };
+
+        // Chunks are optional in MCAP, so a file can have a summary but no chunk index.
+        // Read its messages front to back in bounded batches, unless stats say there are none.
+        if summary.chunk_indexes.is_empty()
+            && summary
+                .stats
+                .as_ref()
+                .is_none_or(|stats| stats.message_count > 0)
+        {
+            let decoder = McapChunkDecoder::new(inner, allowed, IntMap::default(), time_type);
+            let messages = ::mcap::MessageStream::new(mcap_bytes)?;
+            decoder.decode_stream(messages, time_range, Some(UNCHUNKED_BATCH_LIMITS), emit);
+            return Ok(());
+        }
 
         // Drop out-of-range chunks here, *before* `stream_chunk` decompresses them.
         // Collected into a `Vec` so the parallel path can index a contiguous `0..total`:
@@ -1016,8 +1088,16 @@ mod tests {
         log_times: &[u64],
         chunk_per_message: bool,
     ) -> (mcap::Summary, Vec<u8>) {
-        let cursor = io::Cursor::new(Vec::new());
-        let mut writer = mcap::Writer::new(cursor).expect("failed to create writer");
+        write_raw_mcap(log_times, mcap::WriteOptions::new(), chunk_per_message)
+    }
+
+    fn write_raw_mcap(
+        log_times: &[u64],
+        options: mcap::WriteOptions,
+        chunk_per_message: bool,
+    ) -> (mcap::Summary, Vec<u8>) {
+        let mut writer = mcap::Writer::with_options(io::Cursor::new(Vec::new()), options)
+            .expect("failed to create writer");
         let channel_id = writer
             .add_channel(0, "topic", "raw", &Default::default())
             .expect("failed to add channel");
@@ -1114,6 +1194,97 @@ mod tests {
             run_with_time_range(&buffer, &summary, Some(Span::from_start_end(15, 25))),
             vec![20]
         );
+    }
+
+    /// Chunks are optional in MCAP: messages may be stored directly in the data section.
+    #[test]
+    fn unchunked_messages_are_decoded() {
+        for emit_statistics in [true, false] {
+            let options = mcap::WriteOptions::new()
+                .use_chunks(false)
+                .emit_statistics(emit_statistics);
+            let (_, buffer) = write_raw_mcap(&[10, 20, 30], options, false);
+
+            // Read the summary back from the file, like `McapFile` does.
+            let mut summary = crate::read_summary(io::Cursor::new(&buffer))
+                .expect("failed to read summary")
+                .expect("file has a summary");
+            assert!(summary.chunk_indexes.is_empty());
+            assert_eq!(summary.stats.is_some(), emit_statistics);
+
+            assert_eq!(
+                run_with_time_range(&buffer, &summary, None),
+                vec![10, 20, 30]
+            );
+            assert_eq!(
+                run_with_time_range(&buffer, &summary, Some(Span::from_start_end(15, 25))),
+                vec![20]
+            );
+
+            // Per the MCAP spec, channel_message_counts may be empty even when message_count > 0.
+            if let Some(stats) = &mut summary.stats {
+                stats.channel_message_counts.clear();
+                assert_eq!(
+                    run_with_time_range(&buffer, &summary, None),
+                    vec![10, 20, 30]
+                );
+            }
+        }
+
+        // Verify bounded batching flushes on both message-count and byte limits (3-byte payloads).
+        let options = mcap::WriteOptions::new().use_chunks(false);
+        let (summary, buffer) = write_raw_mcap(&[10, 20, 30, 40, 50], options, false);
+        let mut decoder = McapRawDecoder;
+        decoder.init(&summary).expect("init");
+        let allowed = summary.channels.keys().copied().map(ChannelId).collect();
+        for limits in [(2, usize::MAX), (usize::MAX, 6)] {
+            let emitter = TestEmitter::default();
+            let messages = ::mcap::MessageStream::new(&buffer).expect("stream");
+            McapChunkDecoder::new(&decoder, &allowed, IntMap::default(), TimeType::TimestampNs)
+                .decode_stream(messages, None, Some(limits), &*emitter);
+            let chunks = emitter.finish();
+            assert_eq!(chunks.len(), 3, "limits: {limits:?}");
+            assert_eq!(emitted_log_times(&chunks), vec![10, 20, 30, 40, 50]);
+        }
+
+        // Verify repeated decode failures still trigger batch flushes.
+        let flushes = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        struct FailingDecoder(std::sync::Arc<std::sync::atomic::AtomicUsize>);
+        struct FailingParser(std::sync::Arc<std::sync::atomic::AtomicUsize>);
+        impl MessageDecoder for FailingDecoder {
+            fn identifier() -> DecoderIdentifier {
+                "failing".into()
+            }
+            fn supports_channel(&self, _channel: &mcap::Channel<'_>) -> bool {
+                true
+            }
+            fn message_parser(
+                &self,
+                _channel: &mcap::Channel<'_>,
+                _num_rows: usize,
+            ) -> Option<Box<dyn crate::parsers::MessageParser>> {
+                Some(Box::new(FailingParser(self.0.clone())))
+            }
+        }
+        impl crate::parsers::MessageParser for FailingParser {
+            fn append(
+                &mut self,
+                _ctx: &mut ParserContext,
+                _msg: &mcap::Message<'_>,
+            ) -> anyhow::Result<()> {
+                anyhow::bail!("corrupt payload")
+            }
+            fn finalize(self: Box<Self>, _ctx: ParserContext) -> anyhow::Result<Vec<Chunk>> {
+                self.0.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                Ok(Vec::new())
+            }
+        }
+        let failing = FailingDecoder(flushes.clone());
+        let emitter = TestEmitter::default();
+        let messages = ::mcap::MessageStream::new(&buffer).expect("stream");
+        McapChunkDecoder::new(&failing, &allowed, IntMap::default(), TimeType::TimestampNs)
+            .decode_stream(messages, None, Some((2, usize::MAX)), &*emitter);
+        assert_eq!(flushes.load(std::sync::atomic::Ordering::Relaxed), 3);
     }
 
     #[test]

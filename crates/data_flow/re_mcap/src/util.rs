@@ -47,6 +47,13 @@ pub fn collect_empty_channels(
         .collect::<BTreeSet<_>>();
 
     if let Some(stats) = &summary.stats {
+        if stats.message_count == 0 {
+            return Ok(all_channels);
+        }
+        // Per the MCAP spec, channel_message_counts is optional even when statistics are present.
+        if stats.channel_message_counts.is_empty() {
+            return Ok(BTreeSet::new());
+        }
         let nonempty_channels = stats
             .channel_message_counts
             .iter()
@@ -57,6 +64,11 @@ pub fn collect_empty_channels(
             .difference(&nonempty_channels)
             .copied()
             .collect());
+    }
+
+    // Without statistics or a chunk index (e.g. an unchunked file), assume every channel has messages.
+    if summary.chunk_indexes.is_empty() {
+        return Ok(BTreeSet::new());
     }
 
     let mut empty_channels = all_channels;
