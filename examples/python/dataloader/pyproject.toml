@@ -9,7 +9,7 @@ dependencies = [
   # LeRobot 0.7.0 requires torch<2.16 and setuptools<85. Raise the dependabot
   # ignore ranges once LeRobot supports newer versions
   # `lerobot.datasets` needs the `dataset` extra and `lerobot-train` needs `accelerate`
-  "lerobot[dataset,accelerate-dep]==0.7.0",
+  "lerobot[dataset,accelerate-dep]==0.7.1",
 ]
 
 [dependency-groups]
