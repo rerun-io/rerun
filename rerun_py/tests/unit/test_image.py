@@ -99,6 +99,14 @@ def test_image_shapes() -> None:
             rr.Image(img)
 
 
+def test_image_accepts_integer_color_model() -> None:
+    rr.set_strict_mode(True)
+
+    image = rr.Image(np.zeros((2, 2, 3), dtype=np.uint8), color_model=rr.ColorModel.RGB.value)
+
+    assert image.format == rr.Image(np.zeros((2, 2, 3), dtype=np.uint8), color_model=rr.ColorModel.RGB).format
+
+
 def test_image_compress() -> None:
     rr.set_strict_mode(False)
 
