@@ -7,7 +7,7 @@ mod plural;
 pub mod time;
 mod timestamp_format;
 
-use std::fmt::Display;
+use std::fmt::{Display, Write as _};
 
 use re_int::UnsignedAbs;
 
@@ -42,6 +42,39 @@ pub fn strip_whitespace_and_normalize(text: &str) -> String {
         .collect()
 }
 
+enum FmtBuf {
+    Stack([u8; 64], usize),
+    Heap(String),
+}
+
+impl FmtBuf {
+    fn as_str(&self) -> &str {
+        match self {
+            Self::Stack(b, n) => std::str::from_utf8(b.get(..*n).unwrap_or(&[])).unwrap_or(""),
+            Self::Heap(s) => s,
+        }
+    }
+}
+
+impl std::fmt::Write for FmtBuf {
+    fn write_str(&mut self, s: &str) -> std::fmt::Result {
+        if let Self::Stack(b, n) = self {
+            if let Some(dst) = b.get_mut(*n..n.saturating_add(s.len())) {
+                dst.copy_from_slice(s.as_bytes());
+                *n += s.len();
+                return Ok(());
+            }
+            let mut heap = String::with_capacity(*n + s.len());
+            heap.push_str(self.as_str());
+            *self = Self::Heap(heap);
+        }
+        if let Self::Heap(heap) = self {
+            heap.push_str(s);
+        }
+        Ok(())
+    }
+}
+
 /// Pretty format a signed number by using thousands separators for readability.
 ///
 /// The returned value is for human eyes only, and can not be parsed
@@ -52,9 +85,9 @@ where
     Int::Unsigned: Display + num_traits::Unsigned,
 {
     if number < Int::zero() {
-        format!("{MINUS}{}", format_uint(number.unsigned_abs()))
+        format_display_separated("−", &number.unsigned_abs())
     } else {
-        add_thousands_separators(&number.to_string())
+        format_display_separated("", &number)
     }
 }
 
@@ -67,29 +100,53 @@ pub fn format_uint<Uint>(number: Uint) -> String
 where
     Uint: Display + num_traits::Unsigned,
 {
-    add_thousands_separators(&number.to_string())
+    format_display_separated("", &number)
 }
 
-/// Add thousands separators to a number, every three steps,
-/// counting from the last character.
-fn add_thousands_separators(number: &str) -> String {
-    let mut chars = number.chars().rev().peekable();
+fn format_display_separated(prefix: &str, value: &impl Display) -> String {
+    let mut buf = FmtBuf::Stack([0; 64], 0);
+    write!(buf, "{value}").ok();
+    format_separated(prefix, buf.as_str(), None)
+}
 
-    let mut result = vec![];
-    while chars.peek().is_some() {
-        if !result.is_empty() {
-            // thousands-deliminator:
-            result.push(NARROW_NO_BREAK_SPACE);
+fn format_separated(sign: &str, text: &str, min_frac_sep: Option<usize>) -> String {
+    let (integer, fractional) = match min_frac_sep.and_then(|m| Some((m, text.split_once('.')?))) {
+        Some((min, (i, f))) => (i, Some((f, f.len() >= min))),
+        None => (text, None),
+    };
+    let sep = |n: usize| n + (n.saturating_sub(1) / 3) * NARROW_NO_BREAK_SPACE.len_utf8();
+    let frac_cap = fractional.map_or(0, |(f, s)| 1 + if s { sep(f.len()) } else { f.len() });
+    let mut out = String::with_capacity(sign.len() + sep(integer.len()) + frac_cap);
+    out.push_str(sign);
+    if integer.is_ascii() {
+        let first = (integer.len() + 2) % 3 + 1;
+        let (head, mut rem) = integer.split_at_checked(first).unwrap_or((integer, ""));
+        out.push_str(head);
+        while let Some((chunk, tail)) = rem.split_at_checked(3) {
+            out.push(NARROW_NO_BREAK_SPACE);
+            out.push_str(chunk);
+            rem = tail;
         }
-        for _ in 0..3 {
-            if let Some(c) = chars.next() {
-                result.push(c);
+    } else {
+        let count = integer.chars().count();
+        for (i, c) in integer.chars().enumerate() {
+            if i > 0 && (count - i).is_multiple_of(3) {
+                out.push(NARROW_NO_BREAK_SPACE);
             }
+            out.push(c);
         }
     }
-
-    result.reverse();
-    result.into_iter().collect()
+    if let Some((mut frac, sep)) = fractional {
+        out.push('.');
+        while sep && frac.len() > 3 {
+            let (chunk, tail) = frac.split_at_checked(3).unwrap_or((frac, ""));
+            out.push_str(chunk);
+            out.push(NARROW_NO_BREAK_SPACE);
+            frac = tail;
+        }
+        out.push_str(frac);
+    }
+    out
 }
 
 #[test]
@@ -99,6 +156,8 @@ fn test_format_uint() {
     assert_eq!(format_uint(1_000_u32), "1 000");
     assert_eq!(format_uint(123_456_u32), "123 456");
     assert_eq!(format_uint(1_234_567_u32), "1 234 567");
+    assert_eq!(format_uint(u64::MAX), "18 446 744 073 709 551 615");
+    assert_eq!(format_int(i64::MIN), "−9 223 372 036 854 775 808");
 }
 
 /// Options for how to format a floating point number, e.g. an [`f64`].
@@ -192,10 +251,6 @@ impl FloatFormatOptions {
     }
 
     fn format_f64(&self, mut value: f64) -> String {
-        fn reverse(s: &str) -> String {
-            s.chars().rev().collect()
-        }
-
         let Self {
             always_sign,
             precision,
@@ -217,8 +272,8 @@ impl FloatFormatOptions {
             ""
         };
 
-        let abs_string = if value == f64::INFINITY {
-            "∞".to_owned()
+        if value == f64::INFINITY {
+            format!("{sign}∞")
         } else {
             let magnitude = value.log10();
             let max_decimals = precision as f64 - magnitude.max(0.0);
@@ -227,7 +282,9 @@ impl FloatFormatOptions {
                 // A very large number (more digits than we have precision),
                 // so use scientific notation.
                 // TODO(emilk): nice formatting of scientific notation with thousands separators
-                format!("{:.*e}", precision.saturating_sub(1), value)
+                let mut out = String::with_capacity(sign.len() + precision + 8);
+                write!(out, "{sign}{:.*e}", precision.saturating_sub(1), value).ok();
+                out
             } else {
                 let max_decimals = max_decimals as usize;
 
@@ -237,39 +294,15 @@ impl FloatFormatOptions {
                     max_decimals
                 };
 
-                let mut formatted = format!("{value:.num_decimals$}");
-
+                let mut buf = FmtBuf::Stack([0; 64], 0);
+                write!(buf, "{value:.num_decimals$}").ok();
+                let mut formatted = buf.as_str();
                 if strip_trailing_zeros && formatted.contains('.') {
-                    while formatted.ends_with('0') {
-                        formatted.pop();
-                    }
-                    if formatted.ends_with('.') {
-                        formatted.pop();
-                    }
+                    formatted = formatted.trim_end_matches('0').trim_end_matches('.');
                 }
-
-                if let Some(dot) = formatted.find('.') {
-                    let integer_part = &formatted[..dot];
-                    let fractional_part = &formatted[dot + 1..];
-                    // let fractional_part = &fractional_part[..num_decimals.min(fractional_part.len())];
-
-                    let integer_part = add_thousands_separators(integer_part);
-
-                    if fractional_part.len() < min_decimals_for_thousands_separators {
-                        format!("{integer_part}.{fractional_part}")
-                    } else {
-                        // For the fractional part we should start counting thousand separators from the _front_, so we reverse:
-                        let fractional_part =
-                            reverse(&add_thousands_separators(&reverse(fractional_part)));
-                        format!("{integer_part}.{fractional_part}")
-                    }
-                } else {
-                    add_thousands_separators(&formatted) // it's an integer
-                }
+                format_separated(sign, formatted, Some(min_decimals_for_thousands_separators))
             }
-        };
-
-        format!("{sign}{abs_string}")
+        }
     }
 }
 
@@ -414,6 +447,11 @@ fn test_format_f64_custom() {
             "Expected to format {value} as '{expected}', but got '{got}'. Options: {options:#?}"
         );
     }
+
+    let mut wide = FloatFormatOptions::DEFAULT_f64.with_precision(100);
+    wide.num_decimals = Some(70);
+    wide.strip_trailing_zeros = false;
+    assert_eq!(wide.format(1.5), format!("1.500{} 0", " 000".repeat(22)));
 }
 
 /// Parses a number, ignoring whitespace (e.g. thousand separators),
@@ -814,17 +852,15 @@ pub fn remove_number_formatting(s: &str) -> String {
         return s.to_owned();
     }
 
-    let chars: Vec<char> = s.chars().collect();
+    let bytes = s.as_bytes();
     let mut result = String::with_capacity(s.len());
-    for (i, &c) in chars.iter().enumerate() {
+    for (i, c) in s.char_indices() {
         if c == MINUS {
             result.push('-');
         } else if c == NARROW_NO_BREAK_SPACE || c == THIN_SPACE {
-            let is_digit_at = |j: Option<usize>| {
-                j.and_then(|j| chars.get(j))
-                    .is_some_and(|c| c.is_ascii_digit())
-            };
-            if !is_digit_at(i.checked_sub(1)) || !is_digit_at(Some(i + 1)) {
+            let prev_is_digit = i > 0 && bytes.get(i - 1).is_some_and(u8::is_ascii_digit);
+            let next_is_digit = bytes.get(i + c.len_utf8()).is_some_and(u8::is_ascii_digit);
+            if !prev_is_digit || !next_is_digit {
                 result.push(c);
             }
         } else {
